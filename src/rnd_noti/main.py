@@ -247,9 +247,26 @@ def log_match_detail(name: str, items: list[Item]) -> None:
     log("::endgroup::")
 
 
+def split_by_mail(items: list[Item], mails) -> list[tuple[object, list[Item]]]:
+    """구독자 1명의 공고를 메일별(예: 입찰 / 부처별)로 나눈다.
+
+    공고(신규·진행 중)가 있는 메일만 보낸다. 모두 비었으면 '해당 공고 없음' 메일 1통만 보내
+    프로그램이 돌고 있음을 알린다. mails 설정이 없으면 예전처럼 1통.
+    """
+    if not mails:
+        return [(None, items)]
+    parts = [(m, [i for i in items if i.notice.track in m.tracks]) for m in mails]
+    with_items = [(m, its) for m, its in parts if its]
+    return with_items or [parts[0]]
+
+
 def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path, *, dry_run: bool,
                adapter_factory=create_adapter, mailer_factory=Mailer) -> int:
     last_run = st.load_last_run(state_dir / "last_run.json")
+    if not dry_run and env.get("RUN_TRIGGER") == "schedule" and last_run == today:
+        # 예약 실행을 두 번 걸어 두었으므로(지연 대비), 오늘 이미 보냈으면 두 번째는 건너뛴다
+        log(f"오늘({today}) 이미 발송했습니다. 예약 실행을 건너뜁니다")
+        return 0
     since, until = st.collection_window(last_run, today)
     log(f"수집 기간: {since} ~ {until} ({'미리보기' if dry_run else '정상'} 모드)")
     try:
@@ -283,20 +300,22 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
     seen = st.load_seen(state_dir / "seen.json")
     log(f"정리된 공고 {len(pool)}건, 구독자 {len(subs)}명")
 
-    outgoing: list[tuple[Subscriber, list[Item], str, str, str]] = []
+    outgoing: list[tuple[Subscriber, list[Item], str, str, str, str]] = []
     for sub in subs:
         items = select_for_subscriber(pool, seen, sub, cfg.keywords, today)
-        report = build_report(items, sub.categories, cfg.groups, today, since, until, failed, cfg.manual_sources)
-        html, text = render(report)
-        outgoing.append((sub, items, report.subject, html, text))
-        log(f"- {sub.name}: {report.subject}")
+        for mail, mail_items in split_by_mail(items, cfg.groups.mails):
+            report = build_report(mail_items, sub.categories, cfg.groups, today, since, until, failed,
+                                  cfg.manual_sources, mail)
+            html, text = render(report)
+            outgoing.append((sub, mail_items, report.subject, html, text, mail.name if mail else ""))
+            log(f"- {sub.name}: {report.subject}")
         if dry_run:
             log_match_detail(sub.name, items)
 
     if dry_run:
         out_dir.mkdir(parents=True, exist_ok=True)
-        for i, (sub, _, subject, html, text) in enumerate(outgoing, 1):
-            stem = out_dir / f"{i:02d}_{_safe_name(sub.name)}"
+        for i, (sub, _, subject, html, text, kind) in enumerate(outgoing, 1):
+            stem = out_dir / f"{i:02d}_{_safe_name(sub.name)}{'_' + _safe_name(kind) if kind else ''}"
             stem.with_suffix(".html").write_text(html, encoding="utf-8")
             stem.with_suffix(".txt").write_text(f"제목: {subject}\n\n{text}", encoding="utf-8")
         log(f"미리보기 파일 {len(outgoing)}개 저장: {out_dir}")
@@ -311,14 +330,15 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
     sent_items: list[Item] = []
     try:
         with mailer_factory(settings) as m:
-            for sub, items, subject, html, text in outgoing:
+            for sub, items, subject, html, text, kind in outgoing:
+                who = f"{sub.name}({kind})" if kind else sub.name
                 try:
                     m.send(build_message(settings, sub.email, subject, html, text))
                     sent_items += items
-                    log(f"발송 완료: {sub.name}")
+                    log(f"발송 완료: {who}")
                 except MailError as exc:
-                    send_failed.append(f"{sub.name}: {exc}")
-                    log(f"발송 실패: {sub.name}: {exc}")
+                    send_failed.append(f"{who}: {exc}")
+                    log(f"발송 실패: {who}: {exc}")
     except MailError as exc:
         log(f"메일 서버 오류: {exc}")
         admin_error(env, "메일 발송 실패", [str(exc)], mailer_factory)

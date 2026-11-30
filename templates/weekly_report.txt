@@ -5,7 +5,7 @@
 신규 공고 {{ r.new_main }} | 사전규격/수요조사 {{ r.new_pre }} | 마감 임박 {{ r.urgent }}
 {% if not r.sections %}
 
-이번 주 신규 공고 없음
+이번 주 해당 공고 없음
 {% endif %}
 {% for s in r.sections %}
 {% if s.first_in_track and s.track_label %}
@@ -28,7 +28,7 @@
 {% endfor %}
 {% if s.rest %}
 
-  그 외
+  진행 중 (지난주까지 안내한 공고) {{ s.rest | length }}건
 {% for c in s.rest %}
   - {% for text, color in c.badges %}[{{ text }}] {% endfor %}{{ c.title }}{% if c.org %} · {{ c.org }}{% endif %}{% if c.amount %} · {{ c.amount }}{% endif %} · {{ c.dday_text }}
     {{ c.url }}

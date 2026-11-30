@@ -41,7 +41,7 @@
   </td></tr>
 
   {% if not r.sections %}
-  <tr><td style="padding:24px; {{ F }} font-size:14px; color:#475467;" align="center">이번 주 신규 공고 없음</td></tr>
+  <tr><td style="padding:24px; {{ F }} font-size:14px; color:#475467;" align="center">이번 주 해당 공고 없음</td></tr>
   {% endif %}
 
   {# ── 발주처별 공고 섹션 ── #}
@@ -103,10 +103,11 @@
   </td></tr>
   {% endfor %}
 
-  {# 섹션당 카드 5개 초과분: 한 줄 목록 (공고명 · 기관 · 금액 · D-day) #}
+  {# 지난주까지 보낸 공고 중 아직 게시·모집 중인 공고: 한 줄 목록 (공고명 · 기관 · 금액 · D-day) #}
   {% if s.rest %}
   <tr><td style="padding:4px 24px 6px 24px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr><td style="padding:6px 0 2px 0; {{ F }} font-size:12px; line-height:18px; font-weight:bold; color:#667085;">진행 중 (지난주까지 안내한 공고) {{ s.rest | length }}건</td></tr>
       {% for c in s.rest %}
       <tr><td style="padding:5px 0; border-bottom:1px solid #f2f4f7; {{ F }} font-size:13px; line-height:20px; color:#344054;">
         {% for text, color in c.badges %}<span style="color:{{ color }}; font-weight:bold;">[{{ text }}]</span> {% endfor %}<a href="{{ c.url }}" style="{{ F }} color:#1d4ed8; text-decoration:underline;">{{ c.title }}</a>{% if c.org %} · {{ c.org }}{% endif %}{% if c.amount %} · {{ c.amount }}{% endif %} · <span style="color:{{ c.dday_color }}; font-weight:bold;">{{ c.dday_text }}</span>

@@ -19,7 +19,9 @@ from .state import SeenEntry
 
 KIND_NEW = "new"            # 이번 주 처음 보내는 공고
 KIND_REVISION = "revision"  # 이미 보낸 공고의 정정·재공고 → '정정' 배지
-KIND_REMINDER = "reminder"  # 이미 보낸 공고 중 마감 임박 → '리마인드' 배지
+KIND_ONGOING = "ongoing"    # 지난주까지 이미 보낸 공고 중 아직 마감 전 → 카드 아래 한 줄 목록
+KIND_REMINDER = KIND_ONGOING  # (이전 이름)
+ONGOING_NO_DEADLINE_DAYS = 28  # 마감일이 없는 공고는 처음 보낸 뒤 4주 동안만 '진행 중'으로 다시 보여준다
 
 REMIND_DAYS = 7             # F9: D-0 ~ D-7
 
@@ -148,6 +150,9 @@ def match_categories(title: str, chosen: list[str], kw: KeywordConfig,
     t, low = norm(title), (title or "").lower()
     if contains_any(t, kw.exclude, low):
         return {}
+    rule = kw.track_exclude.get(track or "")
+    if rule and contains_any(t, rule.words, low) and not contains_any(t, rule.unless, low):
+        return {}
     matched: dict[str, list[str]] = {}
     for name in chosen:
         cat = kw.categories.get(name)
@@ -191,25 +196,31 @@ def select_for_subscriber(
         if matched:
             items.append(Item(replace(n, matched=matched), kind))
             taken.add(n.uid)
-    # F9: 이미 보낸 공고 중 마감 임박 건은 리마인드로 다시 포함
-    limit = today + timedelta(days=REMIND_DAYS)
+    # 이미 보낸 공고 중 아직 마감 전(모집·게시 중)인 공고는 매주 '진행 중' 목록으로 다시 포함
     for uid, entry in seen.items():
         n = entry.notice
-        if uid in taken or not n.deadline or not (today <= n.deadline <= limit):
+        if uid in taken or not still_open(entry, today):
             continue
         if not sub.wants_source(n.source) or not sub.wants_track(n.track) or not region_ok(n.title, sub.regions):
             continue
         matched = match_categories(n.title, sub.categories, kw, n.track)
         if matched:
-            items.append(Item(replace(n, matched=matched), KIND_REMINDER))
+            items.append(Item(replace(n, matched=matched), KIND_ONGOING))
     return items
+
+
+def still_open(entry: SeenEntry, today: date) -> bool:
+    n = entry.notice
+    if n.deadline is not None:
+        return n.deadline >= today
+    return entry.first_sent >= today - timedelta(days=ONGOING_NO_DEADLINE_DAYS)
 
 
 def update_seen(seen: dict[str, SeenEntry], sent: list[Item], today: date) -> dict[str, SeenEntry]:
     """발송한 신규·정정 공고를 seen에 기록한다. 정정은 처음 보낸 날을 유지하고 내용만 갱신."""
     out = dict(seen)
     for item in sent:
-        if item.kind == KIND_REMINDER:
+        if item.kind == KIND_ONGOING:
             continue
         n = replace(item.notice, matched={})
         prev = out.get(n.uid)

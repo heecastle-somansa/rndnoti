@@ -125,7 +125,6 @@
   category: 바우처
   ministry: 과학기술정보통신부
   enabled: false        # 단기 사업. 종료되면 계속 false
-  manual_check: true    # 메일의 '직접 확인할 출처'에 링크로 표시
   type: generic_board
   url: https://aiinfrahub.kr/project
   notice_type: 본공고
@@ -191,7 +190,6 @@
   category: R&D
   ministry: 과학기술정보통신부
   enabled: false
-  manual_check: true    # 메일의 '직접 확인할 출처'에 링크로 표시
   type: generic_board
   url: https://pcm.etri.re.kr/pcmx/join/anno/annoList.do
   notice_type: 본공고
@@ -330,7 +328,6 @@
   category: 바우처
   ministry: 서울특별시
   enabled: false
-  manual_check: true    # 메일의 '직접 확인할 출처'에 링크로 표시
   note: "목록 데이터 주소가 이 프로그램의 요청을 거부(HTTP 400). 브라우저로 위장하는 우회는 하지 않음. 전용 어댑터는 준비됨"
   type: custom:sba
   url: https://www.sba.seoul.kr/Pages/ContentsMenu/Company_Support.aspx?C=8D010DF4-6777-EC11-80E8-9418827691E2

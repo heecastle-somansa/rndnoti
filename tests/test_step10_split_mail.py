@@ -1,0 +1,77 @@
+"""2026-11-30 요청: 메일 2통 분리, 진행 중 공고 계속 표시, 입찰 유지관리·운영 용역 제외, 월요일 08:00 발송."""
+from dataclasses import replace
+from datetime import date
+
+from rnd_noti.config import Category, KeywordConfig, MailKind, TrackExclude, load_config
+from rnd_noti.match import match_categories
+import pytest
+
+from tests.test_step7_run import CFG, ENV, FakeSMTP, body, run, sent_messages
+
+
+@pytest.fixture(autouse=True)
+def reset_smtp():
+    FakeSMTP.instances = []
+
+MAILS = (MailKind("입찰", "나라장터·기관 입찰 공고", ("입찰",)),
+         MailKind("부처별", "부처별 R&D·지원사업 공고", ("R&D", "바우처")))
+CFG2 = replace(CFG, groups=replace(CFG.groups, mails=MAILS))
+
+
+def test_two_mails_per_subscriber_split_by_category(tmp_path):
+    assert run(tmp_path, cfg=CFG2) == 0
+    me = [m for m in sent_messages() if m["To"] == "me@corp.example"]
+    subjects = [m["Subject"] for m in me]
+    assert any(s.startswith("[R&D Noti] 입찰 ") for s in subjects)
+    assert any(s.startswith("[R&D Noti] 부처별 ") for s in subjects)
+    bid = body(next(m for m in me if "입찰 " in m["Subject"]))
+    rnd = body(next(m for m in me if "부처별 " in m["Subject"]))
+    assert "논리적 망분리" in bid and "논리적 망분리" not in rnd
+    assert "제로트러스트" in rnd and "제로트러스트" not in bid
+
+
+def test_mail_with_nothing_is_not_sent(tmp_path):
+    assert run(tmp_path, cfg=CFG2) == 0
+    friend = [m["Subject"] for m in sent_messages() if m["To"] == "friend@suprema.example"]
+    assert len(friend) == 1 and friend[0].startswith("[R&D Noti] 입찰 ")   # 지인은 입찰 공고만 있음
+
+
+def test_ongoing_notices_listed_every_week_until_deadline(tmp_path):
+    run(tmp_path, cfg=CFG2)
+    FakeSMTP.instances = []
+    run(tmp_path, cfg=CFG2, today=date(2026, 11, 16))            # 다음 주: 마감 11-20 공고는 아직 진행 중
+    bid = body(next(m for m in sent_messages() if m["To"] == "me@corp.example" and "입찰 " in m["Subject"]))
+    cards, ongoing = bid.split("진행 중 (지난주까지 안내한 공고)", 1)
+    assert "논리적 망분리" in ongoing and "논리적 망분리" not in cards
+    FakeSMTP.instances = []
+    run(tmp_path, cfg=CFG2, today=date(2026, 11, 23))            # 마감 지남 → 더 이상 안 나옴
+    assert not any("논리적 망분리" in body(m) for m in sent_messages())
+
+
+KW = KeywordConfig(exclude=(), categories={"보안": Category("보안", ("정보보호", "가상화", "클라우드", "정보보안"))},
+                   track_exclude={"입찰": TrackExclude(
+                       words=("유지관리", "유지보수", "위탁운영", "운영지원", "운영인력"),
+                       unless=("구축", "교체", "구매", "고도화", "업그레이드"))})
+
+
+def test_bid_maintenance_and_operation_excluded():
+    for t in ["2026년도 정보보호시스템 등 통합 유지보수",
+              "대구센터 클라우드 인프라 운영·유지관리(2027년~2028년) 사업",
+              "숭의여자대학교 전산 정보보안 운영 인력 용역"]:
+        assert match_categories(t, ["보안"], KW, "입찰") == {}, t
+    assert match_categories("서버 가상화 솔루션 업그레이드", ["보안"], KW, "입찰")
+    assert match_categories("정보보호시스템 교체 및 유지보수", ["보안"], KW, "입찰")   # 교체가 함께 있으면 유지
+    assert match_categories("정보보호 유지관리 지원사업", ["보안"], KW, "바우처")       # 입찰 외 카테고리는 영향 없음
+
+
+def test_schedule_skip_when_already_sent_today(tmp_path):
+    assert run(tmp_path, cfg=CFG2) == 0
+    FakeSMTP.instances = []
+    assert run(tmp_path, cfg=CFG2, env={**ENV, "RUN_TRIGGER": "schedule"}) == 0
+    assert sent_messages() == []                                 # 같은 날 두 번째 예약 실행은 건너뜀
+
+
+def test_live_config_has_two_mails_and_bid_exclusion():
+    cfg = load_config()
+    assert [m.name for m in cfg.groups.mails] == ["입찰", "부처별"]
+    assert "유지관리" in cfg.keywords.track_exclude["입찰"].words

@@ -1,6 +1,6 @@
 """5단계 테스트: 정규화, 제외어, 분류 매칭, 중복(출처 내·출처 간), 정정, 리마인드, 구독자 (F3~F15)."""
 import json
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -128,7 +128,8 @@ def test_new_vs_seen_vs_revision():
     old = N("g2b:1", "망분리 사업", revision_no=0, deadline=date(2026, 12, 30))
     seen = seen_of(old)
     same = N("g2b:1", "망분리 사업", revision_no=0, deadline=date(2026, 12, 30))
-    assert select_for_subscriber([same], seen, ME, KW, TODAY) == []          # 두 번 실행해도 다시 안 보냄
+    items = select_for_subscriber([same], seen, ME, KW, TODAY)              # 두 번 실행해도 신규로 다시 보내지 않고
+    assert [(i.notice.uid, i.kind) for i in items] == [("g2b:1", KIND_REMINDER)]   # '진행 중' 목록으로만
     rev = N("g2b:1", "[정정] 망분리 사업", revision_no=1, is_revision=True, deadline=date(2026, 12, 30))
     items = select_for_subscriber([rev], seen, ME, KW, TODAY)
     assert [(i.notice.uid, i.kind) for i in items] == [("g2b:1", KIND_REVISION)]
@@ -137,12 +138,13 @@ def test_new_vs_seen_vs_revision():
     assert items[0].kind == KIND_NEW and items[0].notice.matched == {"보안 일반": ["보안고도화", "제로트러스트"]}  # keywords.yaml 순서
 
 
-def test_reminder_for_seen_deadline_within_7_days():
+def test_ongoing_for_all_seen_still_open():
     soon = N("g2b:5", "VDI 구축", deadline=date(2026, 11, 16))       # D-7
-    later = N("g2b:6", "VDI 구축 2", deadline=date(2026, 11, 17))    # D-8
+    later = N("g2b:6", "VDI 구축 2", deadline=date(2026, 12, 17))    # 한 달 뒤 마감도 '진행 중'
+    closed = N("g2b:8", "VDI 구축 3", deadline=TODAY - timedelta(days=1))   # 마감 지난 공고는 빠짐
     other = N("g2b:7", "지문인식 출입통제", deadline=date(2026, 11, 10))
-    items = select_for_subscriber([], seen_of(soon, later, other), ME, KW, TODAY)
-    assert [(i.notice.uid, i.kind) for i in items] == [("g2b:5", KIND_REMINDER)]
+    items = select_for_subscriber([], seen_of(soon, later, closed, other), ME, KW, TODAY)
+    assert [(i.notice.uid, i.kind) for i in items] == [("g2b:5", KIND_REMINDER), ("g2b:6", KIND_REMINDER)]
     items = select_for_subscriber([], seen_of(soon, later, other), FRIEND, KW, TODAY)
     assert [i.notice.uid for i in items] == ["g2b:7"]
 
