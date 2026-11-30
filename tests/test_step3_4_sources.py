@@ -188,3 +188,12 @@ def test_all_21_sources_have_decision():
             assert s.url and s.selectors.get("row"), f"{s.id}: 선택자가 없습니다"
     assert {s.id for s in SOURCES.values() if not s.enabled} == {
         "ntis", "iitp", "gpu", "etri", "export_capability", "sba", "klid_bid"}
+
+
+def test_iris_ministry_filter():
+    from rnd_noti.sources.custom.iris import _ministry_ok
+    wanted = ["범부처", "과학기술정보통신부", "산업통상부", "중소벤처기업부"]
+    assert _ministry_ok("다부처", wanted) and _ministry_ok("산업통상자원부", wanted)
+    assert _ministry_ok("과학기술정보통신부", wanted)
+    assert not _ministry_ok("농림축산식품부", wanted) and not _ministry_ok("국토교통부", wanted)
+    assert not _ministry_ok("", wanted)

@@ -68,7 +68,7 @@ groups:
     ministry: 과학기술정보통신부
     keyword_required: false
     aliases: []
-    portal_ministries: [과학기술정보통신부]
+    portal_ministries: [과학기술정보통신부, 범부처, 다부처]
   - name: KISIA
     ministry: 과학기술정보통신부
     keyword_required: false
