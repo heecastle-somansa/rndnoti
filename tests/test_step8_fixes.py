@@ -53,10 +53,9 @@ def test_check_mode_uses_short_window_for_api_sources():
 
 
 @pytest.mark.liveconfig
-def test_manual_sources_come_from_disabled_sources_marked_manual_check():
-    names = [n for n, _ in load_config().manual_sources]
-    assert len(names) == 3 and all(any(k in n for k in ("GPU", "ETRI", "SBA")) for n in names)
-    assert not any("IITP" in n or "NTIS" in n for n in names)
+def test_manual_check_sources_removed_from_live_config():
+    # 2026-11-30 요청: '직접 확인할 출처'는 쓰지 않음(수집 대상에서 제외)
+    assert load_config().manual_sources == []
 
 
 def test_manual_sources_shown_in_mail_only_when_present():

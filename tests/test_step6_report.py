@@ -51,7 +51,7 @@ def test_card_rows_and_badges():
     assert c.title == "망분리 사업" and c.badges[0][0] == "정정"
     assert c.meta == "○○공단 · 12.5억 · 협상에 의한 계약"
     r = make_card(item("b", "VDI", KIND_REMINDER, deadline=date(2026, 11, 12)), TODAY)
-    assert [b[0] for b in r.badges] == ["리마인드"]
+    assert r.badges == []                                    # 진행 중 공고는 배지 없이 목록으로
     n = make_card(item("c", "VDI"), TODAY)
     assert n.meta == "본공고"                              # 기관·금액이 없으면 그 항목은 빠진다
 
@@ -62,13 +62,13 @@ def test_subject_counts_and_sections():
     items.append(item("k1", "망분리 R&D", group="KISA"))
     items.append(item("r1", "VDI 리마인드", KIND_REMINDER, deadline=date(2026, 11, 11)))
     r = report_of(items)
-    assert r.subject == "[R&D Noti] 11월 2주차 — 관련 공고 9건, 마감 임박 9건"
-    assert r.heading == "이번 주 관련 공고 9건, 마감 임박 9건"
+    assert r.subject == "[R&D Noti] 11월 2주차 — 신규 9건, 마감 임박 9건"
+    assert r.heading == "이번 주 신규 공고 9건, 마감 임박 9건"
     assert (r.new_main, r.new_pre, r.urgent) == (8, 1, 9)   # D-1~7 일곱 건 + 의견 D-4 + 리마인드 D-2
     assert [s.name for s in r.sections] == ["나라장터", "KISA"]   # 3.2 순서, 빈 섹션 생략
     s = r.sections[0]
-    assert s.count == 9 and len(s.cards) == 5 and len(s.rest) == 4
-    days = [c.sort_key for c in s.cards + s.rest]
+    assert s.count == 9 and len(s.cards) == 8 and len(s.rest) == 1   # 신규는 모두 카드, 진행 중은 목록
+    days = [c.sort_key for c in s.cards]
     assert days == sorted(days)                                # 마감 가까운 순
     assert r.categories == "망분리·VDI, 클라우드·가상화"
 
@@ -80,10 +80,10 @@ def test_no_deadline_goes_last():
 
 def test_zero_new_week():
     r = report_of([item("r", "VDI", KIND_REMINDER, deadline=date(2026, 11, 12))])
-    assert r.subject == "[R&D Noti] 11월 2주차 — 신규 공고 없음"
+    assert r.subject == "[R&D Noti] 11월 2주차 — 신규 공고 없음, 진행 중 1건"
     assert r.heading.startswith("이번 주 신규 공고 없음")
     html, text = render(report_of([]))
-    assert "이번 주 신규 공고 없음" in html and "이번 주 신규 공고 없음" in text
+    assert "이번 주 해당 공고 없음" in html and "이번 주 해당 공고 없음" in text
 
 
 def test_group_by_ministry():
@@ -131,7 +131,7 @@ def test_sample_preview_files(tmp_path):
     assert "시설경비" not in me and "CCTV" not in me           # 공통 제외 / 보안 분류별 제외
     assert "CCTV 및 출입통제" in friend                         # 생체인증 분류에서는 포함
     assert "KISIA" not in friend                               # exclude_sources
-    assert "[리마인드]" in me and "[리마인드]" in friend
+    assert "진행 중 (지난주까지 안내한 공고)" in me and "진행 중 (지난주까지 안내한 공고)" in friend
     assert "@" not in me.split("\n", 1)[1]                     # 본문에 메일 주소 없음
 
 

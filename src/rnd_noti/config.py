@@ -35,9 +35,17 @@ class Category:
 
 
 @dataclass(frozen=True)
+class TrackExclude:
+    """공고 카테고리 전용 제외어. words가 있으면 제외하되, unless 단어가 함께 있으면 살린다."""
+    words: tuple[str, ...]
+    unless: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class KeywordConfig:
     exclude: tuple[str, ...]              # 공통 제외 키워드
     categories: dict[str, Category]
+    track_exclude: dict[str, TrackExclude] = field(default_factory=dict)   # {공고 카테고리: 제외 규칙}
 
 
 # ---------- 발주처 그룹 ----------
@@ -60,12 +68,21 @@ class Track:
 
 
 @dataclass(frozen=True)
+class MailKind:
+    """한 번 실행에 나눠 보내는 메일 한 통. tracks에 적은 공고 카테고리만 담는다."""
+    name: str                             # 메일 제목에 들어가는 짧은 이름 (예: 입찰)
+    label: str                            # 메일 머리말 (예: 나라장터·기관 입찰 공고)
+    tracks: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class GroupConfig:
     group_by: str                         # agency | ministry
     portal_group: str
     fallback_group: str
     groups: tuple[Group, ...]             # 순서 = 메일 섹션 순서
     tracks: tuple[Track, ...] = ()        # 공고 카테고리. 순서 = 메일의 큰 구획 순서 (없으면 구획 없이 표시)
+    mails: tuple["MailKind", ...] = ()    # 주기마다 나눠 보내는 메일 (없으면 1통)
 
     @property
     def track_names(self) -> list[str]:
@@ -160,9 +177,18 @@ def load_keywords(path: Path | None = None) -> KeywordConfig:
             require=_str_list(body.get("require"), f"{path.name} > {name} > require"),
             regional=_bool(body.get("regional", True), f"{path.name} > {name} > regional"),
         )
+    track_exclude: dict[str, TrackExclude] = {}
+    for tname, body in (data.get("track_exclude") or {}).items():
+        where = f"{path.name} > track_exclude > {tname}"
+        if not isinstance(body, dict) or set(body) - {"words", "unless"}:
+            raise ConfigError(f"{where}: words와 unless만 적을 수 있습니다")
+        track_exclude[str(tname)] = TrackExclude(
+            words=_str_list(body.get("words"), f"{where} > words"),
+            unless=_str_list(body.get("unless"), f"{where} > unless"))
     return KeywordConfig(
         exclude=_str_list(data.get("exclude"), f"{path.name} > exclude"),
         categories=categories,
+        track_exclude=track_exclude,
     )
 
 
@@ -207,12 +233,28 @@ def load_groups(path: Path | None = None) -> GroupConfig:
     tnames = [t.name for t in tracks]
     if len(set(tnames)) != len(tnames):
         raise ConfigError(f"{path.name}: categories의 name이 중복됩니다")
+    mails: list[MailKind] = []
+    for item in data.get("mails") or []:
+        if not isinstance(item, dict) or not item.get("name"):
+            raise ConfigError(f"{path.name}: mails의 각 항목에는 name이 있어야 합니다")
+        where = f"{path.name} > mails > {item['name']}"
+        mtracks = _str_list(item.get("categories"), f"{where} > categories")
+        bad = [t for t in mtracks if t not in tnames]
+        if not mtracks or bad:
+            raise ConfigError(f"{where}: categories에는 위 categories의 name을 적어야 합니다 "
+                              f"(가능: {' | '.join(tnames)}){' · 잘못된 값: ' + ', '.join(bad) if bad else ''}")
+        mails.append(MailKind(name=str(item["name"]), label=str(item.get("label") or item["name"]),
+                              tracks=mtracks))
+    used = [t for m in mails for t in m.tracks]
+    if mails and (len(set(used)) != len(used) or set(used) != set(tnames)):
+        raise ConfigError(f"{path.name}: mails는 공고 카테고리({', '.join(tnames)})를 빠짐없이, 한 번씩만 나눠 담아야 합니다")
     return GroupConfig(
         group_by=group_by,
         portal_group=str(data.get("portal_group", "통합포털")),
         fallback_group=fallback,
         groups=tuple(groups),
         tracks=tuple(tracks),
+        mails=tuple(mails),
     )
 
 

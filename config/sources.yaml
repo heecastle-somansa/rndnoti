@@ -86,10 +86,11 @@
   group: 과학기술정보통신부
   category: R&D
   ministry: 과학기술정보통신부
-  enabled: true
+  enabled: false
   type: custom:msit
   url: https://www.msit.go.kr/bbs/list.do?sCode=user&mPid=121&mId=311
   notice_type: 본공고
+  note: "2026-11-09부터 목록 화면 구조 변경으로 수집 실패 → 2026-11-30 수집 대상에서 제외. 과기정통부 R&D 공고는 IRIS 수집분으로 과학기술정보통신부 섹션에 표시됨"
 
 - id: iitp
   name: IITP (현)사업공고
@@ -125,7 +126,6 @@
   category: 바우처
   ministry: 과학기술정보통신부
   enabled: false        # 단기 사업. 종료되면 계속 false
-  manual_check: true    # 메일의 '직접 확인할 출처'에 링크로 표시
   type: generic_board
   url: https://aiinfrahub.kr/project
   notice_type: 본공고
@@ -191,7 +191,6 @@
   category: R&D
   ministry: 과학기술정보통신부
   enabled: false
-  manual_check: true    # 메일의 '직접 확인할 출처'에 링크로 표시
   type: generic_board
   url: https://pcm.etri.re.kr/pcmx/join/anno/annoList.do
   notice_type: 본공고
@@ -330,7 +329,6 @@
   category: 바우처
   ministry: 서울특별시
   enabled: false
-  manual_check: true    # 메일의 '직접 확인할 출처'에 링크로 표시
   note: "목록 데이터 주소가 이 프로그램의 요청을 거부(HTTP 400). 브라우저로 위장하는 우회는 하지 않음. 전용 어댑터는 준비됨"
   type: custom:sba
   url: https://www.sba.seoul.kr/Pages/ContentsMenu/Company_Support.aspx?C=8D010DF4-6777-EC11-80E8-9418827691E2

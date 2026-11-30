@@ -11,13 +11,12 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from .config import GroupConfig
-from .match import KIND_REMINDER, KIND_REVISION, REMIND_DAYS, Item
+from .config import GroupConfig, MailKind
+from .match import KIND_ONGOING, KIND_REVISION, REMIND_DAYS, Item
 from .models import NOTICE_TYPE_PRE
 from .normalize import format_amount
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "templates"
-CARDS_PER_SECTION = 5
 
 # 색 (D-day 배지: D-3 이내 빨강, D-4~D-7 주황, 그 외 회색. 의견 D-n은 항상 주황)
 RED, ORANGE, GRAY = "#d92d20", "#e8590c", "#6b7280"
@@ -51,8 +50,8 @@ class Card:
 @dataclass
 class Section:
     name: str
-    cards: list[Card]
-    rest: list[Card]
+    cards: list[Card]                   # 이번 주 새로 게시된(처음 보내는) 공고 → 카드
+    rest: list[Card]                    # 지난주까지 보낸 공고 중 아직 게시·모집 중 → 한 줄 목록
     track_label: str = ""               # 공고 카테고리 이름 (예: 부처별 R&D 공고)
     track_count: int = 0                # 그 카테고리의 전체 공고 수
     first_in_track: bool = False        # 카테고리의 첫 섹션이면 그 위에 카테고리 띠를 그린다
@@ -75,6 +74,8 @@ class Report:
     sections: list[Section]
     period: str
     failed_sources: list[str] = field(default_factory=list)
+    mail_name: str = ""                 # 나눠 보내는 메일의 이름 (예: 입찰). 1통으로 보내면 빈 값
+    ongoing: int = 0                    # 진행 중(지난주 이전 공고) 건수
     manual_sources: list[tuple[str, str]] = field(default_factory=list)   # 직접 확인할 출처 (이름, 주소)
 
 
@@ -93,10 +94,8 @@ def make_card(item: Item, today: date) -> Card:
     n = item.notice
     text, color, days = dday(item, today)
     badges = []
-    if item.kind == KIND_REVISION or (n.is_revision and item.kind != KIND_REMINDER):
+    if item.kind == KIND_REVISION or (n.is_revision and item.kind != KIND_ONGOING):
         badges.append(("정정", "#2f6fdf"))
-    if item.kind == KIND_REMINDER:
-        badges.append(("리마인드", "#7a5af8"))
     amount = format_amount(n.budget_krw)
     meta = " · ".join(x for x in (n.org, amount, n.contract_info or n.notice_type) if x)
     words: list[str] = []
@@ -124,45 +123,59 @@ def _section_order(groups: GroupConfig) -> tuple[list[str], dict[str, str]]:
 
 def build_report(items: list[Item], categories: list[str], groups: GroupConfig, today: date,
                  since: date, until: date, failed_sources: list[str],
-                 manual_sources: list[tuple[str, str]] | None = None) -> Report:
+                 manual_sources: list[tuple[str, str]] | None = None,
+                 mail: MailKind | None = None) -> Report:
+    """mail을 주면 그 메일에 담을 공고 카테고리만 모아 메일 1통 분량을 만든다."""
+    if mail is not None:
+        items = [i for i in items if i.notice.track in mail.tracks]
     order, to_section = _section_order(groups)
     fallback = to_section.get(groups.fallback_group, groups.fallback_group)
     # 큰 구획 = 공고 카테고리(R&D / 입찰 / 바우처), 그 안에서 발주처 그룹별 섹션
     tracks = [(t.name, t.label) for t in groups.tracks] or [("", "")]
+    if mail is not None:
+        tracks = [t for t in tracks if t[0] in mail.tracks] or [("", "")]
     first_track = tracks[0][0]
     buckets: dict[tuple[str, str], list[Card]] = {}
     for item in items:
         key = (item.notice.ministry or fallback) if groups.group_by == "ministry" \
             else to_section.get(item.notice.agency_group, fallback)
         track = item.notice.track if item.notice.track in dict(tracks) else first_track
-        buckets.setdefault((track, key), []).append(make_card(item, today))
+        buckets.setdefault((track, key), []).append((item.kind, make_card(item, today)))
     sections = []
     for track, label in tracks:
         names = [k for t, k in buckets if t == track]
         total = sum(len(buckets[(track, k)]) for k in names)
         first = True
         for name in order + [k for k in names if k not in order]:
-            cards = sorted(buckets.get((track, name), []), key=lambda c: c.sort_key)
-            if cards:
-                sections.append(Section(name, cards[:CARDS_PER_SECTION], cards[CARDS_PER_SECTION:],
-                                        track_label=label, track_count=total, first_in_track=first))
+            got = sorted(buckets.get((track, name), []), key=lambda c: c[1].sort_key)
+            if got:
+                sections.append(Section(name, [c for k, c in got if k != KIND_ONGOING],
+                                        [c for k, c in got if k == KIND_ONGOING],
+                                        track_label=label if len(tracks) > 1 else "",
+                                        track_count=total, first_in_track=first))
                 first = False
 
-    fresh = [i for i in items if i.kind != KIND_REMINDER]
+    fresh = [i for i in items if i.kind != KIND_ONGOING]
+    ongoing = len(items) - len(fresh)
     new_pre = sum(1 for i in fresh if i.notice.notice_type == NOTICE_TYPE_PRE)
     new_main = len(fresh) - new_pre
     urgent = sum(1 for i in items if (d := dday(i, today)[2]) is not None and 0 <= d <= REMIND_DAYS)
     week = week_label(today)
+    what = f" {mail.name}" if mail else ""
+    tail = f", 진행 중 {ongoing}건" if ongoing else ""
     if fresh:
-        subject = f"[R&D Noti] {week} — 관련 공고 {len(fresh)}건, 마감 임박 {urgent}건"
-        heading = f"이번 주 관련 공고 {len(fresh)}건, 마감 임박 {urgent}건"
+        subject = f"[R&D Noti]{what} {week} — 신규 {len(fresh)}건, 마감 임박 {urgent}건"
+        heading = f"이번 주 신규 공고 {len(fresh)}건, 마감 임박 {urgent}건"
     else:
-        subject = f"[R&D Noti] {week} — 신규 공고 없음"
+        subject = f"[R&D Noti]{what} {week} — 신규 공고 없음" + tail
         heading = "이번 주 신규 공고 없음" + (f", 마감 임박 {urgent}건" if urgent else "")
+    if mail:
+        heading = f"{mail.label} — {heading}"
     return Report(
         subject=subject, week=week, heading=heading, categories=", ".join(categories),
         new_main=new_main, new_pre=new_pre, urgent=urgent, total_new=len(fresh), sections=sections,
         period=f"{since:%Y.%m.%d} ~ {until:%Y.%m.%d}", failed_sources=failed_sources,
+        mail_name=mail.name if mail else "", ongoing=ongoing,
         manual_sources=list(manual_sources or []),
     )
 

@@ -1,11 +1,15 @@
 # R&D Noti 주간 실행 (개발요청서 2장, 7장)
-#  - 자동: 매주 월요일 08:00 (한국 시간) = 일요일 23:00 UTC
+#  - 자동: 매주 월요일 08:00 무렵 (한국 시간) 발송
+#    GitHub 예약 실행은 몰리는 시간대에 2~5시간씩 늦게 시작합니다(11월 실측: 08:00 예약 → 11:38~13:00 시작).
+#    그래서 새벽 02:13에 미리 시작해 두고, 첫 단계에서 07:50까지 기다렸다가 수집·발송합니다.
+#    06:43 예약은 첫 예약이 누락됐을 때를 위한 예비이며, 이미 보낸 날에는 아무것도 하지 않습니다.
 #  - 수동: Actions 탭 → "R&D Noti weekly report" → Run workflow → 실행 모드 선택
 name: R&D Noti weekly report
 
 on:
   schedule:
-    - cron: "0 23 * * 0"          # 발송 요일·시간은 이 한 줄만 바꾸면 됩니다 (UTC 기준, 한국 시간 -9시간)
+    - cron: "13 17 * * 0"         # 월 02:13 KST (UTC 기준, 한국 시간 -9시간) → 07:50까지 대기 후 발송
+    - cron: "43 21 * * 0"         # 월 06:43 KST 예비 실행 (오늘 이미 보냈으면 건너뜀)
   workflow_dispatch:
     inputs:
       mode:
@@ -24,9 +28,23 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 360           # 대기 시간 포함 (GitHub 최대 6시간)
     steps:
+      - name: Wait until 07:50 KST
+        # 발송 시각을 바꾸려면 아래 07:50과 위 cron 두 줄을 함께 바꿉니다
+        if: github.event_name == 'schedule'
+        run: |
+          target=$(TZ=Asia/Seoul date -d "today 07:50" +%s)
+          now=$(date +%s)
+          if [ "$now" -lt "$target" ]; then
+            echo "07:50 KST까지 $(( (target - now) / 60 ))분 대기"
+            sleep $(( target - now ))
+          fi
+
       - uses: actions/checkout@v6
+        with:
+          # 예약 실행은 대기 후의 최신 state로 실행(예비 실행의 중복 발송 방지). 수동 실행은 고른 브랜치 그대로
+          ref: ${{ github.event_name == 'schedule' && github.event.repository.default_branch || github.ref }}
 
       - uses: actions/setup-python@v6
         with:
@@ -43,6 +61,7 @@ jobs:
       - name: Run
         env:
           RUN_MODE: ${{ github.event_name == 'schedule' && 'normal' || inputs.mode }}
+          RUN_TRIGGER: ${{ github.event_name }}
           PYTHONPATH: src
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
