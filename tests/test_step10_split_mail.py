@@ -41,7 +41,7 @@ def test_ongoing_notices_listed_every_week_until_deadline(tmp_path):
     FakeSMTP.instances = []
     run(tmp_path, cfg=CFG2, today=date(2026, 11, 16))            # 다음 주: 마감 11-20 공고는 아직 진행 중
     bid = body(next(m for m in sent_messages() if m["To"] == "me@corp.example" and "입찰 " in m["Subject"]))
-    cards, ongoing = bid.split("진행 중 (지난주까지 안내한 공고)", 1)
+    cards, ongoing = bid.split("진행 중 (지난주 이전 게시, 아직 마감 전)", 1)
     assert "논리적 망분리" in ongoing and "논리적 망분리" not in cards
     FakeSMTP.instances = []
     run(tmp_path, cfg=CFG2, today=date(2026, 11, 23))            # 마감 지남 → 더 이상 안 나옴
@@ -75,3 +75,18 @@ def test_live_config_has_two_mails_and_bid_exclusion():
     cfg = load_config()
     assert [m.name for m in cfg.groups.mails] == ["입찰", "부처별"]
     assert "유지관리" in cfg.keywords.track_exclude["입찰"].words
+
+
+def test_test_mode_sends_only_to_admin_and_keeps_state(tmp_path):
+    import json as _json
+    from rnd_noti.main import run_weekly
+    from tests.test_step7_run import adapters, mailer
+    state = tmp_path / "state"
+    state.mkdir()
+    assert run_weekly(CFG2, ENV, date(2026, 11, 9), tmp_path / "out", state, dry_run=False, test=True,
+                      adapter_factory=adapters(), mailer_factory=mailer()) == 0
+    msgs = sent_messages()
+    assert msgs and {m["To"] for m in msgs} == {"admin@corp.example"}
+    assert all(m["Subject"].startswith("[테스트 · ") for m in msgs)
+    assert any("본인 메일" in m["Subject"] for m in msgs) and any("지인 메일" in m["Subject"] for m in msgs)
+    assert not (state / "last_run.json").exists() and not (state / "seen.json").exists()

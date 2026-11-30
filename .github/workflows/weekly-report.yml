@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "실행 모드 (dry-run: 미리보기 파일만 / normal: 실제 발송 / check_sources: 출처 점검)"
+        description: "실행 모드 (dry-run: 미리보기 파일만 / test: 운영자에게만 테스트 메일 / normal: 실제 발송 / check_sources: 출처 점검)"
         type: choice
-        options: [dry-run, normal, check_sources]
+        options: [dry-run, test, normal, check_sources]
         default: dry-run
 
 permissions:

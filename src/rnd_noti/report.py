@@ -23,6 +23,10 @@ RED, ORANGE, GRAY = "#d92d20", "#e8590c", "#6b7280"
 _LEADING_REVISION = re.compile(r"^\s*[\[\(【]\s*정정\s*[\]\)】]\s*")
 
 
+OTHER_BAND = "기타 기관"
+ONGOING_LABEL = "진행 중 (지난주 이전 게시, 아직 마감 전)"
+
+
 def week_label(d: date) -> str:
     """'11월 2주차'. 월요일 시작 주이며, 그 주의 목요일이 속한 달의 몇 번째 주인지로 센다.
 
@@ -41,10 +45,11 @@ class Card:
     dday_color: str
     meta: str                           # 2행: 기관 · 금액 · 계약/공고 유형
     summary: str                        # 3행: AI 요약 (1단계는 항상 빈 값 → 줄 자체를 출력하지 않음)
-    keywords: str                       # 4행: 매칭 키워드
+    keywords: str                       # 4행: 매칭 키워드 (키워드 분류명(단어))
     org: str
     amount: str
     sort_key: tuple
+    program: str = ""                   # 사업 분류 (부처별 메일)
 
 
 @dataclass
@@ -98,16 +103,14 @@ def make_card(item: Item, today: date) -> Card:
         badges.append(("정정", "#2f6fdf"))
     amount = format_amount(n.budget_krw)
     meta = " · ".join(x for x in (n.org, amount, n.contract_info or n.notice_type) if x)
-    words: list[str] = []
-    for kws in n.matched.values():
-        words += [w for w in kws if w not in words]
+    words = [f"{cat}({', '.join(kws)})" if kws else cat for cat, kws in n.matched.items()]
     title = n.title
     if any(b[0] == "정정" for b in badges):     # 배지와 겹치는 제목 앞 [정정] 표기는 뺀다
         title = _LEADING_REVISION.sub("", title) or n.title
     return Card(
         title=title, url=n.url, badges=badges, dday_text=text, dday_color=color, meta=meta,
         summary=n.summary, keywords=", ".join(words), org=n.org, amount=amount,
-        sort_key=(days is None, days if days is not None else 0, n.title),
+        sort_key=(days is None, days if days is not None else 0, n.title), program=n.program,
     )
 
 
@@ -134,12 +137,20 @@ def build_report(items: list[Item], categories: list[str], groups: GroupConfig, 
     tracks = [(t.name, t.label) for t in groups.tracks] or [("", "")]
     if mail is not None:
         tracks = [t for t in tracks if t[0] in mail.tracks] or [("", "")]
+    group_ministry = {g.name: g.ministry for g in groups.groups}
+    if mail is not None and mail.bands:
+        # 부처별 메일: 큰 구획 = 부처 (bands 순서), 그 밖의 부처는 '기타 기관' 구획
+        tracks = [(b, b) for b in mail.bands] + [(OTHER_BAND, OTHER_BAND)]
     first_track = tracks[0][0]
     buckets: dict[tuple[str, str], list[Card]] = {}
     for item in items:
         key = (item.notice.ministry or fallback) if groups.group_by == "ministry" \
             else to_section.get(item.notice.agency_group, fallback)
-        track = item.notice.track if item.notice.track in dict(tracks) else first_track
+        if mail is not None and mail.bands:
+            m = group_ministry.get(item.notice.agency_group, "")
+            track = m if m in mail.bands else OTHER_BAND
+        else:
+            track = item.notice.track if item.notice.track in dict(tracks) else first_track
         buckets.setdefault((track, key), []).append((item.kind, make_card(item, today)))
     sections = []
     for track, label in tracks:

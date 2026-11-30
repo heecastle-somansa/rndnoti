@@ -71,6 +71,8 @@
   type: generic_board
   url: https://www.bizinfo.go.kr/see/seea/selectSEEA100.do
   notice_type: 본공고
+  options:
+    display_group: 기타 기관   # 메일에서는 '기타 기관'에 모아 표시 (키워드가 맞아야 담김)
   selectors:
     row: "table tbody tr:has(td.txt_l)"
     title: "td.txt_l a"

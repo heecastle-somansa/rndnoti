@@ -10,6 +10,8 @@ import re
 from .config import GroupConfig, KeywordConfig
 from .match import REGIONS, Subscriber
 
+ALL = "전체"
+
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -44,6 +46,10 @@ def load_subscribers(raw: str, kw: KeywordConfig, source_ids: set[str],
         if not _EMAIL.match(email):
             raise SubscriberError(f"구독자 '{name}'의 email 형식이 잘못됐습니다")
         cats = [str(c) for c in item.get("categories") or []]
+        if ALL in cats:
+            # '전체' = in_all: false가 아닌 모든 키워드 분류 (키워드 분류가 늘어나도 구독 목록을 고칠 필요 없음)
+            cats = [c for c in cats if c != ALL] + [c.name for c in kw.categories.values() if c.in_all]
+            cats = list(dict.fromkeys(cats))
         unknown = [c for c in cats if c not in kw.categories]
         if unknown:
             warnings.append(f"구독자 '{name}': keywords.yaml에 없는 분류는 무시합니다: {', '.join(unknown)}")
@@ -65,12 +71,18 @@ def load_subscribers(raw: str, kw: KeywordConfig, source_ids: set[str],
         bad = [r for r in regions if not any(r.startswith(x) for x in REGIONS)]
         if bad:
             warnings.append(f"구독자 '{name}': regions에 알 수 없는 지역: {', '.join(bad)} (예: 서울, 경기)")
+        known_programs = {p.name for p in kw.programs} | {kw.program_fallback}
+        programs = [str(p) for p in item.get("programs") or []]
+        bad = [p for p in programs if p not in known_programs]
+        if bad:
+            warnings.append(f"구독자 '{name}': programs에 없는 사업 분류는 무시합니다: {', '.join(bad)}")
+        programs = [p for p in programs if p in known_programs]
         sub = Subscriber(
             name=name, email=email, categories=cats,
             active=bool(item.get("active", True)),
             sources=[str(s) for s in item.get("sources") or []],
             exclude_sources=[str(s) for s in item.get("exclude_sources") or []],
-            tracks=tracks, regions=regions,
+            tracks=tracks, regions=regions, programs=programs,
         )
         if sub.active and cats:
             subs.append(sub)
