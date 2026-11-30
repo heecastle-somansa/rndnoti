@@ -314,6 +314,10 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
         # 수집 기간(최근 7일) 안에 이미 보낸 공고도 '신규'로 다시 보여 주어 실제 주간 메일과 같은 모양을 만든다
         seen = {u: e for u, e in seen.items() if e.first_sent < since}
     log(f"정리된 공고 {len(pool)}건, 구독자 {len(subs)}명")
+    if dry_run and env.get("DIAG_POOL"):
+        for n in pool:
+            if n.track != "입찰":
+                log(f"POOL\t{n.source}\t{n.agency_group}\t{n.posted_at}\t{n.deadline}\t{n.title}\t{n.org}")
 
     outgoing: list[tuple[Subscriber, list[Item], str, str, str, str]] = []
     for sub in subs:

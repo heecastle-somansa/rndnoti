@@ -62,6 +62,7 @@ jobs:
         env:
           RUN_MODE: ${{ github.event_name == 'schedule' && 'normal' || inputs.mode }}
           RUN_TRIGGER: ${{ github.event_name }}
+          DIAG_POOL: "1"
           PYTHONPATH: src
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
