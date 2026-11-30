@@ -3,6 +3,7 @@
     python -m rnd_noti.main --mode normal          정상: 메일 발송 + 상태 갱신
     python -m rnd_noti.main --mode dry-run         미리보기: HTML 파일만 저장, 발송·상태 갱신 없음
     python -m rnd_noti.main --mode check_sources   출처 점검: 출처별 수집 결과만 운영자에게
+    python -m rnd_noti.main --mode test            테스트 메일: 최근 7일 공고로 구독자별 메일을 만들어 운영자에게만 발송 (상태 갱신 없음)
     python -m rnd_noti.main --mode validate        설정 검사: config/*.yaml 형식만 확인 (접속·발송 없음)
 
 비밀값은 환경변수(GitHub Secrets)에서 읽는다. 로그에는 구독자 name만 쓴다.
@@ -260,15 +261,26 @@ def split_by_mail(items: list[Item], mails) -> list[tuple[object, list[Item]]]:
     return with_items or [parts[0]]
 
 
+TEST_DAYS = 7     # 테스트 메일의 수집 기간
+
+
 def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path, *, dry_run: bool,
-               adapter_factory=create_adapter, mailer_factory=Mailer) -> int:
+               adapter_factory=create_adapter, mailer_factory=Mailer, test: bool = False) -> int:
+    """test=True: 최근 7일 공고로 구독자별 메일을 만들어 운영자(ADMIN_EMAIL)에게만 보낸다.
+    구독자에게는 보내지 않고 실행 상태(state/)도 바꾸지 않는다."""
     last_run = st.load_last_run(state_dir / "last_run.json")
-    if not dry_run and env.get("RUN_TRIGGER") == "schedule" and last_run == today:
+    if not dry_run and not test and env.get("RUN_TRIGGER") == "schedule" and last_run == today:
         # 예약 실행을 두 번 걸어 두었으므로(지연 대비), 오늘 이미 보냈으면 두 번째는 건너뛴다
         log(f"오늘({today}) 이미 발송했습니다. 예약 실행을 건너뜁니다")
         return 0
     since, until = st.collection_window(last_run, today)
-    log(f"수집 기간: {since} ~ {until} ({'미리보기' if dry_run else '정상'} 모드)")
+    if test:
+        since, until = today - timedelta(days=TEST_DAYS), today
+        admins = find_addresses(env.get("ADMIN_EMAIL", ""))
+        if not admins:
+            log("테스트 메일을 받을 주소가 없습니다. Secrets의 ADMIN_EMAIL에 메일 주소를 넣어 주세요")
+            return 1
+    log(f"수집 기간: {since} ~ {until} ({'테스트' if test else '미리보기' if dry_run else '정상'} 모드)")
     try:
         subs = _subscribers(cfg, env, dry_run)
     except SubscriberError as exc:
@@ -298,6 +310,9 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
     title_only = {t.name for t in cfg.groups.tracks if t.dedupe_by_title}
     pool = dedupe_cross_source(drop_expired(dedupe_same_uid(pool), today), portal, title_only)
     seen = st.load_seen(state_dir / "seen.json")
+    if test:
+        # 수집 기간(최근 7일) 안에 이미 보낸 공고도 '신규'로 다시 보여 주어 실제 주간 메일과 같은 모양을 만든다
+        seen = {u: e for u, e in seen.items() if e.first_sent < since}
     log(f"정리된 공고 {len(pool)}건, 구독자 {len(subs)}명")
 
     outgoing: list[tuple[Subscriber, list[Item], str, str, str, str]] = []
@@ -307,7 +322,8 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
             report = build_report(mail_items, sub.categories, cfg.groups, today, since, until, failed,
                                   cfg.manual_sources, mail)
             html, text = render(report)
-            outgoing.append((sub, mail_items, report.subject, html, text, mail.name if mail else ""))
+            subject = f"[테스트 · {sub.name} 메일] {report.subject}" if test else report.subject
+            outgoing.append((sub, mail_items, subject, html, text, mail.name if mail else ""))
             log(f"- {sub.name}: {report.subject}")
         if dry_run:
             log_match_detail(sub.name, items)
@@ -326,6 +342,20 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
     except MailError as exc:
         log(str(exc))
         return 1
+    if test:
+        sent = 0
+        try:
+            with mailer_factory(settings) as m:
+                for _sub, _items, subject, html, text, _kind in outgoing:
+                    for admin in admins:
+                        m.send(build_message(settings, admin, subject, html, text))
+                        sent += 1
+        except MailError as exc:
+            log(f"테스트 메일 발송 실패: {exc}")
+            return 1
+        log(f"테스트 메일 {sent}통을 운영자(ADMIN_EMAIL)에게 보냈습니다. 구독자 발송·상태 갱신은 하지 않았습니다")
+        return 0
+
     send_failed: list[str] = []
     sent_items: list[Item] = []
     try:
@@ -363,7 +393,7 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description="R&D Noti 주간 공고 메일")
-    p.add_argument("--mode", choices=["normal", "dry-run", "check_sources", "validate"],
+    p.add_argument("--mode", choices=["normal", "dry-run", "test", "check_sources", "validate"],
                    default=os.environ.get("RUN_MODE") or "dry-run")
     p.add_argument("--today", help="기준일 YYYY-MM-DD (테스트용, 기본은 한국 시간 오늘)")
     p.add_argument("--out", default=str(ROOT / "output"))
@@ -391,7 +421,8 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(args.out)
     if args.mode == "check_sources":
         return run_check_sources(cfg, env, today, out)
-    return run_weekly(cfg, env, today, out, st.STATE_DIR, dry_run=(args.mode == "dry-run"))
+    return run_weekly(cfg, env, today, out, st.STATE_DIR, dry_run=(args.mode == "dry-run"),
+                      test=(args.mode == "test"))
 
 
 if __name__ == "__main__":

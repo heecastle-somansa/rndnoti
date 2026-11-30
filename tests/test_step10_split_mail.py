@@ -75,3 +75,18 @@ def test_live_config_has_two_mails_and_bid_exclusion():
     cfg = load_config()
     assert [m.name for m in cfg.groups.mails] == ["입찰", "부처별"]
     assert "유지관리" in cfg.keywords.track_exclude["입찰"].words
+
+
+def test_test_mode_sends_only_to_admin_and_keeps_state(tmp_path):
+    import json as _json
+    from rnd_noti.main import run_weekly
+    from tests.test_step7_run import adapters, mailer
+    state = tmp_path / "state"
+    state.mkdir()
+    assert run_weekly(CFG2, ENV, date(2026, 11, 9), tmp_path / "out", state, dry_run=False, test=True,
+                      adapter_factory=adapters(), mailer_factory=mailer()) == 0
+    msgs = sent_messages()
+    assert msgs and {m["To"] for m in msgs} == {"admin@corp.example"}
+    assert all(m["Subject"].startswith("[테스트 · ") for m in msgs)
+    assert any("본인 메일" in m["Subject"] for m in msgs) and any("지인 메일" in m["Subject"] for m in msgs)
+    assert not (state / "last_run.json").exists() and not (state / "seen.json").exists()
