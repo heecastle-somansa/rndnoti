@@ -88,7 +88,7 @@ groups:
   - name: 과학기술정보통신부
     ministry: 과학기술정보통신부
     keyword_required: false
-    aliases: [과학기술정보통신부, 과기정통부]
+    aliases: []     # 과기정통부 '직속' 표기 공고는 부처 띠와 겹치므로 수행기관·IRIS 통합공고로 보냄
   # ── 산업통상부 ──
   - name: KEIT
     ministry: 산업통상부

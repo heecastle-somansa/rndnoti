@@ -82,7 +82,8 @@
     link: "td.txt_l a@href"
     date: "td:nth-of-type(7)"
     deadline: "td:nth-of-type(4)"
-    org: "td:nth-of-type(5)"
+    org: "td:nth-of-type(6)"      # 사업수행기관 (예: 대구디지털혁신진흥원)
+    org_alt: "td:nth-of-type(5)"  # 수행기관이 '기초자치단체'처럼 일반 표기면 소관부처·지자체
   options: {page_param: cpage, max_pages: 30, id_params: [pblancId]}
 
 # ───────────── 기관 게시판 ─────────────
@@ -157,22 +158,22 @@
     title_remove: ["\\(새 글\\)", "-?첨부파일 있음"]
 
 - id: kisa
-  name: KISA 공지사항
+  name: KISA 위탁과제 공고
   group: KISA
   category: 바우처
   ministry: 과학기술정보통신부
   enabled: true
   type: generic_board
-  url: https://www.kisa.or.kr/401
+  url: https://cont.kisa.or.kr/advertise/list
   notice_type: 본공고
-  title_filter: [공고, 모집, 사업]
-  note: "북마크 주소(cont.kisa.or.kr/advertise/list)는 메인으로 이동해 공지사항 게시판 주소로 변경"
+  note: "KISA 전자계약시스템 사업공고(위탁과제·지원사업). 2026-11-30 공지사항 게시판에서 변경. 게시일 대신 공고기간 시작일 기준"
   selectors:
-    row: "table.tbl_board tbody tr"
-    title: "td.sbj a"
-    link: "td.sbj a@href"
-    date: "td.date"
-  options: {page_param: page, id_params: [postSeq]}
+    row: "table.board tbody tr"
+    title: "td.ellipsis a"
+    link: "td.ellipsis a@href"
+    date: "td.date"          # '26.11.22 ~ 26.12.14 14:00' → 시작일을 게시일로
+    deadline: "td.date"      # → 끝 날짜를 마감일로
+  options: {page_param: page, id_params: [seq], max_pages: 3, sorted: false}
 
 - id: kisia
   name: 정보보호산업협회 공고

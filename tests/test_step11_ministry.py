@@ -37,10 +37,10 @@ def pick(*notices, since=SINCE):
 def test_major_agency_shown_without_keyword_but_other_agency_needs_keyword():
     got = pick(N("a", "2027년 미래모빌리티 신규과제 공모", "KEIT"),
                N("b", "2027년 정밀농업 R&D 신규과제 공모", "기타 기관"),
-               N("c", "2027년 생성형 AI 보안 R&D 신규과제 공모", "기타 기관"))
+               N("c", "2027년 망분리 고도화 R&D 신규과제 공모", "기타 기관"))
     assert set(got) == {"a", "c"}
     assert got["a"].notice.program == "R&D 과제" and got["a"].notice.matched == {}
-    assert "생성형 AI" in got["c"].notice.matched
+    assert "망분리·VDI" in got["c"].notice.matched
 
 
 def test_excluded_programs_and_regional_without_keyword():
@@ -88,5 +88,6 @@ def test_subscriber_all_keyword_categories():
           '{"name":"지인","email":"f@x.example","categories":["생체인증·출입보안"]}]'
     subs, warnings = load_subscribers(raw, KW, {s.id for s in CFG.sources}, G)
     me, friend = subs
-    assert "생성형 AI" in me.categories and "AX" in me.categories and "생체인증·출입보안" not in me.categories
+    assert "개인정보" in me.categories and "EDR" in me.categories and "생체인증·출입보안" not in me.categories
+    assert "AX" not in KW.categories and "생성형 AI" not in KW.categories      # 2026-11-30 삭제
     assert friend.categories == ["생체인증·출입보안"] and not warnings

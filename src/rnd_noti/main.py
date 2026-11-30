@@ -26,7 +26,7 @@ from .mailer import MailError, Mailer, MailSettings, build_message, describe_bad
 from .match import (ONGOING_NO_DEADLINE_DAYS, Item, PickRules, Subscriber, dedupe_cross_source, dedupe_same_uid, drop_expired,
                     select_for_subscriber, update_seen)
 from .models import Notice
-from .normalize import normalize, passes_title_filter
+from .normalize import assign_group, normalize, passes_title_filter
 from .report import build_report, render, render_named
 from .sources.base import SourceError
 from .sources.http import mask
@@ -330,18 +330,27 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
     pool = [n for n in pool if n.track in bid or not cfg.groups.mails
             or n.deadline is not None or not n.posted_at or n.posted_at >= stale]
     seen = st.load_seen(state_dir / "seen.json")
+    # 지난주까지 보낸 공고(seen)도 지금 설정의 표시 섹션을 따른다 (설정을 바꾼 뒤 예전 섹션에 남지 않게)
+    for e in seen.values():
+        if e.notice.source in shown:
+            e.notice = replace(e.notice, agency_group=shown[e.notice.source])
+        elif e.notice.source in portal:
+            e.notice = replace(e.notice, agency_group=assign_group(e.notice.org, cfg.groups, e.notice.ministry))
     if test:
         # 수집 기간(최근 7일) 안에 이미 보낸 공고도 '신규'로 다시 보여 주어 실제 주간 메일과 같은 모양을 만든다
         seen = {u: e for u, e in seen.items() if e.first_sent < since}
     log(f"정리된 공고 {len(pool)}건, 구독자 {len(subs)}명")
 
     rules = PickRules.from_groups(cfg.groups)
+    # 메일 푸터의 회신 주소: 저장소(공개)에 주소를 적지 않도록 Secrets에서 읽는다
+    contact = next(iter(find_addresses(env.get("MAIL_REPLY_TO", "")) or find_addresses(env.get("ADMIN_EMAIL", ""))), "")
     outgoing: list[tuple[Subscriber, list[Item], str, str, str, str]] = []
     for sub in subs:
         items = select_for_subscriber(pool, seen, sub, cfg.keywords, today, since=since, rules=rules)
         for mail, mail_items in split_by_mail(items, cfg.groups.mails):
             report = build_report(mail_items, sub.categories, cfg.groups, today, since, until, failed,
                                   cfg.manual_sources, mail)
+            report.contact = contact
             html, text = render(report)
             subject = f"[테스트 · {sub.name} 메일] {report.subject}" if test else report.subject
             outgoing.append((sub, mail_items, subject, html, text, mail.name if mail else ""))

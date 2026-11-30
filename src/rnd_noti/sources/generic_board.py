@@ -48,7 +48,8 @@ _VOLATILE_PARAMS = {
     "keyword", "prekeywords", "sort", "orderby", "ordergb", "hashcode", "cat",
 }
 _JSESSION = re.compile(r";jsessionid=[^?#]*", re.I)
-_DATE_ANY = re.compile(r"20\d{2}\s*[-./년]\s*\d{1,2}\s*[-./월]\s*\d{1,2}")
+_GENERIC_ORGS = {"-", "기초자치단체", "광역자치단체", "지자체", "해당없음"}
+_DATE_ANY = re.compile(r"20\d{2}\s*[-./년]\s*\d{1,2}\s*[-./월]\s*\d{1,2}|(?<![\d.])\d{2}\.\d{1,2}\.\d{1,2}(?![\d.])")
 
 
 def _split_spec(spec: str) -> tuple[str, str | None]:
@@ -166,11 +167,19 @@ class GenericBoardAdapter(SourceAdapter):
                 ministry=self.cfg.ministry,
                 notice_type=self.cfg.notice_type,
                 is_revision=title_is_revision(title),
-                org=extract(row, sel.get("org")),
+                org=self._org(row),
                 posted_at=posted,
                 deadline=last_date(extract(row, sel.get("deadline"))) if sel.get("deadline") else None,
             ))
         return notices
+
+    def _org(self, row: Tag) -> str:
+        """selectors.org 칸. 비었거나 '기초자치단체'처럼 일반 표기면 selectors.org_alt 칸을 쓴다."""
+        sel = self.cfg.selectors
+        org = extract(row, sel.get("org")) if sel.get("org") else ""
+        if sel.get("org_alt") and (not org or org in _GENERIC_ORGS):
+            org = extract(row, sel.get("org_alt")) or org
+        return org
 
     # ----- 전체 흐름 -----
     def fetch(self, since: date, until: date) -> list[Notice]:
