@@ -52,6 +52,9 @@
   type: custom:iris
   url: https://www.iris.go.kr/contents/retrieveBsnsAncmBtinSituListView.do
   notice_type: 본공고
+  options:
+    # IRIS 화면의 '소관부처' 필터와 같습니다. 이 부처의 공고만 받습니다 (비우면 전체)
+    ministries: [범부처, 과학기술정보통신부, 산업통상부, 중소벤처기업부]
 
 - id: ntis
   name: NTIS R&D공고
