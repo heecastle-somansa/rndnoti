@@ -134,7 +134,7 @@ def test_second_run_same_week_does_not_resend(tmp_path):
     assert run(tmp_path) == 0
     me = body(sent_messages()[0])
     assert "신규 공고 없음" in sent_messages()[0]["Subject"]
-    cards, ongoing = me.split("진행 중 (지난주까지 안내한 공고)", 1)
+    cards, ongoing = me.split("진행 중 (지난주 이전 게시, 아직 마감 전)", 1)
     assert "논리적 망분리" not in cards and "논리적 망분리" in ongoing   # 신규 카드가 아니라 '진행 중' 목록으로
 
 
@@ -143,7 +143,7 @@ def test_reminder_next_week(tmp_path):
     FakeSMTP.instances = []
     run(tmp_path, today=date(2026, 11, 16))                    # g2b:1 마감 11-20 → D-4
     me = body(sent_messages()[0])
-    assert "- 2027 논리적 망분리 고도화" in me.split("진행 중 (지난주까지 안내한 공고)", 1)[1]
+    assert "- 2027 논리적 망분리 고도화" in me.split("진행 중 (지난주 이전 게시, 아직 마감 전)", 1)[1]
 
 
 def test_zero_week_still_sends(tmp_path):

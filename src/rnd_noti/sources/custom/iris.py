@@ -3,7 +3,8 @@
 IRIS 목록 화면은 자바스크립트로 데이터를 불러온다. 화면이 쓰는 목록 데이터 주소(JSON)를
 같은 방식으로 호출한다. robots.txt에서 이 주소는 금지되어 있지 않다(2026-11-11 확인).
 
-- '접수예정'과 '접수중' 탭을 모두 조회하고, 공고일(ancmDe)이 수집 기간 안인 것만 남긴다.
+- '접수예정'과 '접수중' 탭을 모두 조회한다. 두 탭의 공고는 모두 아직 모집 중이므로 공고일과 관계없이 모두 가져온다
+  (메일에서는 수집 기간 안에 게시된 공고만 '신규' 카드, 나머지는 '진행 중' 목록으로 표시).
 - 공고기관(전문기관, sorgnNm)을 org로 넣어 정규화 단계에서 발주처 그룹으로 재분류한다.
 """
 from __future__ import annotations
@@ -48,7 +49,7 @@ class IrisAdapter(SourceAdapter):
                 total_pages = int((data.get("paginationInfo") or {}).get("totalPageCount") or 1)
                 for item in data.get("listBsnsAncmBtinSitu") or []:
                     notice = self.to_notice(item, tab)
-                    if notice and notice.posted_at and since <= notice.posted_at <= until:
+                    if notice and (not notice.posted_at or notice.posted_at <= until):
                         found.setdefault(notice.uid, notice)
                 page += 1
         return list(found.values())

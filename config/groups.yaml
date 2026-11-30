@@ -34,46 +34,79 @@ mails:
   - name: 입찰
     label: 나라장터·기관 입찰 공고
     categories: [입찰]
+    # 입찰 메일은 사업 분류 없이 키워드만으로 고릅니다
   - name: 부처별
     label: 부처별 R&D·지원사업 공고
     categories: [R&D, 바우처]
+    # 담을 사업 분류 (keywords.yaml의 programs). 결과 발표·교육·행사·기타는 뺐습니다
+    programs: [R&D 과제, 실증·구축, 바우처·인프라, 인증·지식재산, 판로·해외진출, 기업 지원사업, 수요조사]
+    # 큰 구획 순서 = 부처. 여기 없는 부처의 공고는 맨 아래 '기타 기관' 구획
+    bands: [과학기술정보통신부, 산업통상부, 중소벤처기업부]
 
+# ───────────── 발주처 그룹 (메일 섹션) ─────────────
+# 순서 = 메일의 섹션 순서. ministry = 소관 부처 (부처별 메일의 큰 구획)
+# keyword_required: false = 부처별 메일에서 키워드가 없어도 사업 분류만 맞으면 담는 주요 기관
+# portal_ministries = IRIS 등 통합포털 공고가 위 별칭(aliases)에 안 걸릴 때, 이 부처 소속이면 이 그룹으로
 groups:
   - name: 나라장터
     ministry: 나라장터
     aliases: []
-  - name: 과학기술정보통신부
-    ministry: 과학기술정보통신부
-    aliases: [과학기술정보통신부, 과기정통부]
+  # ── 과학기술정보통신부 ──
   - name: IITP
     ministry: 과학기술정보통신부
+    keyword_required: false
     aliases: [IITP, 정보통신기획평가원]
-  - name: NIPA
-    ministry: 과학기술정보통신부
-    aliases: [NIPA, 정보통신산업진흥원]
-  - name: GPU추진단
-    ministry: 과학기술정보통신부
-    aliases: []
-  - name: NIA
-    ministry: 과학기술정보통신부
-    aliases: [NIA, 한국지능정보사회진흥원, 한국정보화진흥원]
   - name: KISA
     ministry: 과학기술정보통신부
+    keyword_required: false
     aliases: [KISA, 한국인터넷진흥원]
+  - name: NIPA
+    ministry: 과학기술정보통신부
+    keyword_required: false
+    aliases: [NIPA, 정보통신산업진흥원]
+  - name: IRIS 통합공고
+    ministry: 과학기술정보통신부
+    keyword_required: false
+    aliases: []
+    portal_ministries: [과학기술정보통신부]
   - name: KISIA
     ministry: 과학기술정보통신부
+    keyword_required: false
     aliases: [KISIA, 한국정보보호산업협회]
+  - name: NIA
+    ministry: 과학기술정보통신부
+    keyword_required: false
+    aliases: [NIA, 한국지능정보사회진흥원, 한국정보화진흥원]
+  - name: GPU추진단
+    ministry: 과학기술정보통신부
+    keyword_required: false
+    aliases: []
   - name: ETRI
     ministry: 과학기술정보통신부
+    keyword_required: false
     aliases: [ETRI, 한국전자통신연구원]
+  - name: 과학기술정보통신부
+    ministry: 과학기술정보통신부
+    keyword_required: false
+    aliases: [과학기술정보통신부, 과기정통부]
+  # ── 산업통상부 ──
   - name: KEIT
     ministry: 산업통상부
+    keyword_required: false
     aliases: [KEIT, 한국산업기술기획평가원, 한국산업기술평가관리원]
+  - name: 산업부 기타
+    ministry: 산업통상부
+    aliases: []
+    portal_ministries: [산업통상자원부, 산업통상부]
+  # ── 중소벤처기업부 ──
   - name: 중소벤처기업부
     ministry: 중소벤처기업부
+    keyword_required: false
     aliases: [중소벤처기업부, 중기부, 중소기업기술정보진흥원]
+    portal_ministries: [중소벤처기업부]
+  # ── 기타 기관 (키워드가 맞아야 담음) ──
   - name: 수출지원
-    ministry: 중소벤처기업부
+    ministry: 기타
     aliases: []
   - name: SBA
     ministry: 서울특별시
