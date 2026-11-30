@@ -86,10 +86,11 @@
   group: 과학기술정보통신부
   category: R&D
   ministry: 과학기술정보통신부
-  enabled: true
+  enabled: false
   type: custom:msit
   url: https://www.msit.go.kr/bbs/list.do?sCode=user&mPid=121&mId=311
   notice_type: 본공고
+  note: "2026-11-09부터 목록 화면 구조 변경으로 수집 실패 → 2026-11-30 수집 대상에서 제외. 과기정통부 R&D 공고는 IRIS 수집분으로 과학기술정보통신부 섹션에 표시됨"
 
 - id: iitp
   name: IITP (현)사업공고
