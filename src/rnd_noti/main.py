@@ -280,6 +280,8 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
         if not admins:
             log("테스트 메일을 받을 주소가 없습니다. Secrets의 ADMIN_EMAIL에 메일 주소를 넣어 주세요")
             return 1
+    if dry_run and env.get("DIAG_POOL"):
+        since = today - timedelta(days=14)
     log(f"수집 기간: {since} ~ {until} ({'테스트' if test else '미리보기' if dry_run else '정상'} 모드)")
     try:
         subs = _subscribers(cfg, env, dry_run)
