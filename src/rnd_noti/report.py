@@ -176,11 +176,13 @@ def build_report(items: list[Item], categories: list[str], groups: GroupConfig, 
     what = f" {mail.name}" if mail else ""
     tail = f", 진행 중 {ongoing}건" if ongoing else ""
     if fresh:
-        subject = f"[R&D Noti]{what} {week} — 신규 {len(fresh)}건, 마감 임박 {urgent}건"
-        heading = f"이번 주 신규 공고 {len(fresh)}건, 마감 임박 {urgent}건"
+        # 사전규격/수요조사가 0건이면 신규 공고만 적는다 (2026-11-30 요청)
+        counts = f"신규 공고 {new_main}건" + (f", 사전규격/수요조사 {new_pre}건" if new_pre else "")
+        subject = f"[R&D Noti]{what} {week} — {counts}"
+        heading = f"이번 주 {counts}"
     else:
         subject = f"[R&D Noti]{what} {week} — 신규 공고 없음" + tail
-        heading = "이번 주 신규 공고 없음" + (f", 마감 임박 {urgent}건" if urgent else "")
+        heading = "이번 주 신규 공고 없음"
     if mail:
         heading = f"{mail.label} — {heading}"
     return Report(

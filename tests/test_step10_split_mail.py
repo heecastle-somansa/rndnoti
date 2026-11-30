@@ -90,3 +90,19 @@ def test_test_mode_sends_only_to_admin_and_keeps_state(tmp_path):
     assert all(m["Subject"].startswith("[테스트 · ") for m in msgs)
     assert any("본인 메일" in m["Subject"] for m in msgs) and any("지인 메일" in m["Subject"] for m in msgs)
     assert not (state / "last_run.json").exists() and not (state / "seen.json").exists()
+
+
+
+def test_subject_omits_prespec_when_zero():
+    from rnd_noti.match import KIND_NEW, Item
+    from rnd_noti.models import NOTICE_TYPE_PRE, Notice
+    from rnd_noti.report import build_report
+    main = Item(Notice(uid="a", source="g2b_bid", title="VDI 구축", track="입찰", agency_group="나라장터",
+                       posted_at=date(2026, 11, 30), matched={"망분리·VDI": ["VDI"]}), KIND_NEW)
+    pre = Item(Notice(uid="b", source="g2b_prespec", title="망연계 교체", track="입찰", agency_group="나라장터",
+                      notice_type=NOTICE_TYPE_PRE, posted_at=date(2026, 11, 30), matched={"망분리·VDI": ["망연계"]}), KIND_NEW)
+    today = date(2026, 11, 30)
+    r = build_report([main], ["망분리·VDI"], CFG2.groups, today, today, today, [], mail=MAILS[0])
+    assert r.subject.endswith("— 신규 공고 1건") and r.heading.endswith("이번 주 신규 공고 1건")
+    r = build_report([main, pre], ["망분리·VDI"], CFG2.groups, today, today, today, [], mail=MAILS[0])
+    assert r.subject.endswith("— 신규 공고 1건, 사전규격/수요조사 1건")
