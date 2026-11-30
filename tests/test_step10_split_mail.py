@@ -41,7 +41,7 @@ def test_ongoing_notices_listed_every_week_until_deadline(tmp_path):
     FakeSMTP.instances = []
     run(tmp_path, cfg=CFG2, today=date(2026, 11, 16))            # 다음 주: 마감 11-20 공고는 아직 진행 중
     bid = body(next(m for m in sent_messages() if m["To"] == "me@corp.example" and "입찰 " in m["Subject"]))
-    cards, ongoing = bid.split("진행 중 (지난주까지 안내한 공고)", 1)
+    cards, ongoing = bid.split("진행 중 (지난주 이전 게시, 아직 마감 전)", 1)
     assert "논리적 망분리" in ongoing and "논리적 망분리" not in cards
     FakeSMTP.instances = []
     run(tmp_path, cfg=CFG2, today=date(2026, 11, 23))            # 마감 지남 → 더 이상 안 나옴

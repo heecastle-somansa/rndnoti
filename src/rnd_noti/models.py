@@ -34,7 +34,8 @@ class Notice:
     contract_info: str = ""               # 계약 방식·평가 방식
     posted_at: date | None = None         # 게시일
     deadline: date | None = None          # 마감일 (사전규격은 의견등록 마감일)
-    matched: dict[str, list[str]] = field(default_factory=dict)  # {분류명: [매칭 키워드]}
+    matched: dict[str, list[str]] = field(default_factory=dict)  # {키워드 분류명: [매칭 단어]}
+    program: str = ""                     # 사업 분류 (연구개발·실증/구축·기업지원 등, 부처별 메일 전용)
     summary: str = ""                     # AI 요약 (2단계용 예약 필드, 1단계는 항상 빈 값)
 
     def __post_init__(self) -> None:

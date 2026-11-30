@@ -97,7 +97,7 @@
       {% endif %}
       {# 4행: 매칭 키워드 · 원문 보기 #}
       <tr><td style="padding:2px 12px 12px 12px; {{ F }} font-size:12px; line-height:18px; color:#667085;">
-        {% if c.keywords %}매칭: {{ c.keywords }} · {% endif %}<a href="{{ c.url }}" style="{{ F }} color:#1d4ed8; text-decoration:underline;">원문 보기</a>
+        {% if c.program %}분류: <b>{{ c.program }}</b> · {% endif %}{% if c.keywords %}키워드: {{ c.keywords }} · {% endif %}<a href="{{ c.url }}" style="{{ F }} color:#1d4ed8; text-decoration:underline;">원문 보기</a>
       </td></tr>
     </table>
   </td></tr>
@@ -107,10 +107,10 @@
   {% if s.rest %}
   <tr><td style="padding:4px 24px 6px 24px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-      <tr><td style="padding:6px 0 2px 0; {{ F }} font-size:12px; line-height:18px; font-weight:bold; color:#667085;">진행 중 (지난주까지 안내한 공고) {{ s.rest | length }}건</td></tr>
+      <tr><td style="padding:6px 0 2px 0; {{ F }} font-size:12px; line-height:18px; font-weight:bold; color:#667085;">진행 중 (지난주 이전 게시, 아직 마감 전) {{ s.rest | length }}건</td></tr>
       {% for c in s.rest %}
       <tr><td style="padding:5px 0; border-bottom:1px solid #f2f4f7; {{ F }} font-size:13px; line-height:20px; color:#344054;">
-        {% for text, color in c.badges %}<span style="color:{{ color }}; font-weight:bold;">[{{ text }}]</span> {% endfor %}<a href="{{ c.url }}" style="{{ F }} color:#1d4ed8; text-decoration:underline;">{{ c.title }}</a>{% if c.org %} · {{ c.org }}{% endif %}{% if c.amount %} · {{ c.amount }}{% endif %} · <span style="color:{{ c.dday_color }}; font-weight:bold;">{{ c.dday_text }}</span>
+        {% for text, color in c.badges %}<span style="color:{{ color }}; font-weight:bold;">[{{ text }}]</span> {% endfor %}<a href="{{ c.url }}" style="{{ F }} color:#1d4ed8; text-decoration:underline;">{{ c.title }}</a>{% if c.program %} · <span style="color:#475467;">{{ c.program }}</span>{% endif %}{% if c.org %} · {{ c.org }}{% endif %}{% if c.amount %} · {{ c.amount }}{% endif %} · <span style="color:{{ c.dday_color }}; font-weight:bold;">{{ c.dday_text }}</span>
       </td></tr>
       {% endfor %}
     </table>

@@ -36,6 +36,7 @@ class Subscriber:
     exclude_sources: list[str] = field(default_factory=list)
     regions: list[str] = field(default_factory=list)      # 지역 공고는 이 지역만 (비면 전체)
     tracks: list[str] = field(default_factory=list)           # 받을 공고 카테고리 (비어 있으면 전체)
+    programs: list[str] = field(default_factory=list)         # 부처별 메일에서 받을 사업 분류 (비면 메일 기본값)
 
     def wants_track(self, track: str) -> bool:
         return not self.tracks or not track or track in self.tracks
@@ -181,31 +182,85 @@ def classify_against_seen(n: Notice, seen: dict[str, SeenEntry]) -> str | None:
     return None
 
 
+def classify_program(title: str, kw: KeywordConfig) -> str:
+    """사업 분류: programs를 위에서부터 보고 처음 맞는 분류. 없으면 program_fallback(기타)."""
+    t, low = norm(title), (title or "").lower()
+    for p in kw.programs:
+        if contains_any(t, p.words, low):
+            return p.name
+    return kw.program_fallback
+
+
+def is_excluded(title: str, kw: KeywordConfig, track: str | None) -> bool:
+    """공통 제외어·공고 카테고리 전용 제외어에 걸리는지."""
+    t, low = norm(title), (title or "").lower()
+    if contains_any(t, kw.exclude, low):
+        return True
+    rule = kw.track_exclude.get(track or "")
+    return bool(rule and contains_any(t, rule.words, low) and not contains_any(t, rule.unless, low))
+
+
+def _pick(n: Notice, sub: Subscriber, kw: KeywordConfig, rules: "PickRules | None") -> Notice | None:
+    """구독자에게 보낼 공고면 매칭 정보(키워드·사업 분류)를 채워 돌려준다. 아니면 None."""
+    if not sub.wants_source(n.source) or not sub.wants_track(n.track) or not region_ok(n.title, sub.regions):
+        return None
+    matched = match_categories(n.title, sub.categories, kw, n.track)
+    mail = rules.mail_of(n.track) if rules else None
+    if mail is None or not mail.programs:
+        # 입찰 메일: 키워드만으로 고른다 (사업 분류 없음)
+        return replace(n, matched=matched) if matched else None
+    # 부처별 메일: 사업 분류가 구독 대상이어야 하고, 키워드가 맞거나 '키워드 없이도 보여 줄 기관'이면 포함
+    program = classify_program(n.title, kw)
+    if program not in (sub.programs or mail.programs) or is_excluded(n.title, kw, n.track):
+        return None
+    if matched or (not rules.keyword_required(n.agency_group) and region_of(n.title) is None):
+        return replace(n, matched=matched, program=program)
+    return None
+
+
+@dataclass(frozen=True)
+class PickRules:
+    """부처별 메일처럼 사업 분류로 고르는 메일의 규칙 (groups.yaml의 mails·groups에서 만든다)."""
+    mails: tuple = ()
+    free_groups: frozenset = frozenset()      # keyword_required: false인 발주처 그룹
+
+    @classmethod
+    def from_groups(cls, groups) -> "PickRules":
+        return cls(tuple(groups.mails), frozenset(g.name for g in groups.groups if not g.keyword_required))
+
+    def mail_of(self, track: str):
+        return next((m for m in self.mails if track in m.tracks), None)
+
+    def keyword_required(self, group: str) -> bool:
+        return group not in self.free_groups
+
+
 def select_for_subscriber(
     pool: list[Notice], seen: dict[str, SeenEntry], sub: Subscriber, kw: KeywordConfig, today: date,
+    since: date | None = None, rules: PickRules | None = None,
 ) -> list[Item]:
+    """since를 주면, 처음 보내는 공고라도 since 이전에 게시된 것은 '진행 중' 목록으로 보낸다
+    (아직 모집 중인 지난 공고를 함께 모아 오는 부처별 공고용)."""
     items: list[Item] = []
     taken: set[str] = set()
     for n in pool:
-        if not sub.wants_source(n.source) or not sub.wants_track(n.track) or not region_ok(n.title, sub.regions):
-            continue
         kind = classify_against_seen(n, seen)
         if kind is None:
             continue
-        matched = match_categories(n.title, sub.categories, kw, n.track)
-        if matched:
-            items.append(Item(replace(n, matched=matched), kind))
-            taken.add(n.uid)
+        picked = _pick(n, sub, kw, rules)
+        if picked is None:
+            continue
+        if kind == KIND_NEW and since and n.posted_at and n.posted_at < since:
+            kind = KIND_ONGOING
+        items.append(Item(picked, kind))
+        taken.add(n.uid)
     # 이미 보낸 공고 중 아직 마감 전(모집·게시 중)인 공고는 매주 '진행 중' 목록으로 다시 포함
     for uid, entry in seen.items():
-        n = entry.notice
         if uid in taken or not still_open(entry, today):
             continue
-        if not sub.wants_source(n.source) or not sub.wants_track(n.track) or not region_ok(n.title, sub.regions):
-            continue
-        matched = match_categories(n.title, sub.categories, kw, n.track)
-        if matched:
-            items.append(Item(replace(n, matched=matched), KIND_ONGOING))
+        picked = _pick(entry.notice, sub, kw, rules)
+        if picked is not None:
+            items.append(Item(picked, KIND_ONGOING))
     return items
 
 

@@ -131,7 +131,7 @@ def test_sample_preview_files(tmp_path):
     assert "시설경비" not in me and "CCTV" not in me           # 공통 제외 / 보안 분류별 제외
     assert "CCTV 및 출입통제" in friend                         # 생체인증 분류에서는 포함
     assert "KISIA" not in friend                               # exclude_sources
-    assert "진행 중 (지난주까지 안내한 공고)" in me and "진행 중 (지난주까지 안내한 공고)" in friend
+    assert "진행 중 (지난주 이전 게시, 아직 마감 전)" in me and "진행 중 (지난주 이전 게시, 아직 마감 전)" in friend
     assert "@" not in me.split("\n", 1)[1]                     # 본문에 메일 주소 없음
 
 

@@ -34,12 +34,18 @@ def passes_title_filter(title: str, words: tuple[str, ...]) -> bool:
     return any(norm(w) in t for w in words)
 
 
-def assign_group(org: str, groups: GroupConfig) -> str:
-    """공고기관명 → 발주처 그룹. 별칭(aliases)이 기관명에 들어 있으면 그 그룹, 없으면 기타 기관."""
+def assign_group(org: str, groups: GroupConfig, ministry: str = "") -> str:
+    """공고기관명 → 발주처 그룹. 별칭(aliases)이 기관명에 들어 있으면 그 그룹.
+    없으면 소관 부처가 portal_ministries에 적힌 그룹(예: 과기정통부 소속 기타 기관 → IRIS 통합공고), 그래도 없으면 기타 기관."""
     o = norm(org)
     if o:
         for g in groups.groups:
             if any(norm(a) and norm(a) in o for a in g.aliases):
+                return g.name
+    m = norm(ministry)
+    if m:
+        for g in groups.groups:
+            if any(norm(x) and (norm(x) in m or m in norm(x)) for x in g.portal_ministries):
                 return g.name
     return groups.fallback_group
 
@@ -69,7 +75,7 @@ def normalize(notice: Notice, source: SourceConfig, groups: GroupConfig) -> Noti
     if any(w in notice.title for w in _PRE_WORDS):
         changes["notice_type"] = NOTICE_TYPE_PRE
     if source.group == groups.portal_group:
-        group = assign_group(notice.org, groups)
+        group = assign_group(notice.org, groups, notice.ministry)
     else:
         group = source.group
     changes["agency_group"] = group

@@ -23,7 +23,7 @@ from typing import Callable, Mapping
 from . import state as st
 from .config import AppConfig, ConfigError, SourceConfig, load_config
 from .mailer import MailError, Mailer, MailSettings, build_message, describe_bad_value, find_addresses
-from .match import (Item, Subscriber, dedupe_cross_source, dedupe_same_uid, drop_expired,
+from .match import (ONGOING_NO_DEADLINE_DAYS, Item, PickRules, Subscriber, dedupe_cross_source, dedupe_same_uid, drop_expired,
                     select_for_subscriber, update_seen)
 from .models import Notice
 from .normalize import normalize, passes_title_filter
@@ -242,7 +242,7 @@ def log_match_detail(name: str, items: list[Item]) -> None:
         hits = [f"{c}:{w}" for c, ws in n.matched.items() for w in ws]
         for h in hits:
             counts[h] = counts.get(h, 0) + 1
-        log(f"MATCH\t{n.source}\t{' / '.join(hits)}\t{n.title}\t{n.org}")
+        log(f"MATCH\t{n.source}\t{' / '.join(hits)}\t{n.title}\t{n.org}\t{n.track}\t{n.agency_group}\t{n.program}\t{it.kind}")
     for h, c in sorted(counts.items(), key=lambda x: -x[1]):
         log(f"KWCOUNT\t{c}\t{h}")
     log("::endgroup::")
@@ -262,6 +262,7 @@ def split_by_mail(items: list[Item], mails) -> list[tuple[object, list[Item]]]:
 
 
 TEST_DAYS = 7     # 테스트 메일의 수집 기간
+OPEN_LOOKBACK_DAYS = 60   # 부처별(R&D·바우처) 출처는 아직 모집 중인 지난 공고까지 모으려고 60일 전부터 조회
 
 
 def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path, *, dry_run: bool,
@@ -292,7 +293,17 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
         return 1
 
     prev_health = st.load_health(state_dir / "source_health.json")
-    results = collect(cfg, env, since, until, adapter_factory=adapter_factory, health=prev_health)
+    bid_tracks = {t for m in cfg.groups.mails if not m.programs for t in m.tracks}
+
+    def since_for(src) -> date:
+        # 입찰: 지난 실행 이후 새 공고만. 부처별: 아직 모집 중인 지난 공고까지 (마감 지난 공고는 뒤에서 걸러짐)
+        base = st.catch_up_since(since, until, prev_health.get(src.id))
+        if cfg.groups.mails and src.track not in bid_tracks:
+            return min(base, today - timedelta(days=OPEN_LOOKBACK_DAYS))
+        return base
+
+    results = collect(cfg, env, since, until, adapter_factory=adapter_factory, health=prev_health,
+                      since_for=since_for)
     health = next_health(results, prev_health)
     alerts = source_alert_lines(results, health)
     for line in alerts:
@@ -311,6 +322,11 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
     pool = [n for r in results for n in r.notices]
     title_only = {t.name for t in cfg.groups.tracks if t.dedupe_by_title}
     pool = dedupe_cross_source(drop_expired(dedupe_same_uid(pool), today), portal, title_only)
+    # 마감일이 없는 부처별 공고는 게시 후 4주까지만 '모집 중'으로 본다 (60일 전부터 모아 왔으므로)
+    stale = today - timedelta(days=ONGOING_NO_DEADLINE_DAYS)
+    bid = {t for m in cfg.groups.mails if not m.programs for t in m.tracks}
+    pool = [n for n in pool if n.track in bid or not cfg.groups.mails
+            or n.deadline is not None or not n.posted_at or n.posted_at >= stale]
     seen = st.load_seen(state_dir / "seen.json")
     if test:
         # 수집 기간(최근 7일) 안에 이미 보낸 공고도 '신규'로 다시 보여 주어 실제 주간 메일과 같은 모양을 만든다
@@ -321,9 +337,10 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
             if n.track != "입찰":
                 log(f"POOL\t{n.source}\t{n.agency_group}\t{n.posted_at}\t{n.deadline}\t{n.title}\t{n.org}")
 
+    rules = PickRules.from_groups(cfg.groups)
     outgoing: list[tuple[Subscriber, list[Item], str, str, str, str]] = []
     for sub in subs:
-        items = select_for_subscriber(pool, seen, sub, cfg.keywords, today)
+        items = select_for_subscriber(pool, seen, sub, cfg.keywords, today, since=since, rules=rules)
         for mail, mail_items in split_by_mail(items, cfg.groups.mails):
             report = build_report(mail_items, sub.categories, cfg.groups, today, since, until, failed,
                                   cfg.manual_sources, mail)

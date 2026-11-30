@@ -32,6 +32,14 @@ class Category:
     only_in: tuple[str, ...] = ()         # 이 공고 카테고리에서만 쓰는 분류 (비면 모든 카테고리)
     require: tuple[str, ...] = ()         # 이 단어 중 하나도 공고명에 있어야 매칭 (비면 조건 없음)
     regional: bool = True                 # false면 제목 앞에 [지역]이 붙은 지역 공고에는 적용하지 않음
+    in_all: bool = True                   # false면 구독자가 '전체'를 골라도 포함하지 않음 (이름을 직접 적어야 함)
+
+
+@dataclass(frozen=True)
+class Program:
+    """사업 분류 (부처별 메일 전용): 공고명의 단어로 정한다. 위에서부터 처음 맞는 분류 하나."""
+    name: str
+    words: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -46,6 +54,8 @@ class KeywordConfig:
     exclude: tuple[str, ...]              # 공통 제외 키워드
     categories: dict[str, Category]
     track_exclude: dict[str, TrackExclude] = field(default_factory=dict)   # {공고 카테고리: 제외 규칙}
+    programs: tuple[Program, ...] = ()    # 사업 분류 (순서 = 판정 우선순위)
+    program_fallback: str = "기타"         # 어느 분류에도 안 맞는 공고
 
 
 # ---------- 발주처 그룹 ----------
@@ -55,6 +65,8 @@ class Group:
     name: str
     ministry: str = ""
     aliases: tuple[str, ...] = ()
+    keyword_required: bool = True         # false면 부처별 메일에서 키워드가 없어도 분류만 맞으면 보여 준다
+    portal_ministries: tuple[str, ...] = ()  # 통합포털(IRIS 등) 공고가 별칭에 안 걸릴 때 이 부처 소속이면 이 그룹
 
 
 @dataclass(frozen=True)
@@ -73,6 +85,8 @@ class MailKind:
     name: str                             # 메일 제목에 들어가는 짧은 이름 (예: 입찰)
     label: str                            # 메일 머리말 (예: 나라장터·기관 입찰 공고)
     tracks: tuple[str, ...]
+    programs: tuple[str, ...] = ()        # 이 메일에 담을 사업 분류 (비면 분류를 쓰지 않음 = 키워드만으로 고름)
+    bands: tuple[str, ...] = ()           # 큰 구획으로 쓸 부처 순서 (나머지는 '기타 기관' 구획). 비면 공고 카테고리 구획
 
 
 @dataclass(frozen=True)
@@ -176,6 +190,7 @@ def load_keywords(path: Path | None = None) -> KeywordConfig:
             only_in=_str_list(body.get("only_in"), f"{path.name} > {name} > only_in"),
             require=_str_list(body.get("require"), f"{path.name} > {name} > require"),
             regional=_bool(body.get("regional", True), f"{path.name} > {name} > regional"),
+            in_all=_bool(body.get("in_all", True), f"{path.name} > {name} > in_all"),
         )
     track_exclude: dict[str, TrackExclude] = {}
     for tname, body in (data.get("track_exclude") or {}).items():
@@ -185,10 +200,21 @@ def load_keywords(path: Path | None = None) -> KeywordConfig:
         track_exclude[str(tname)] = TrackExclude(
             words=_str_list(body.get("words"), f"{where} > words"),
             unless=_str_list(body.get("unless"), f"{where} > unless"))
+    programs: list[Program] = []
+    for name, body in (data.get("programs") or {}).items():
+        words = _str_list((body or {}).get("words"), f"{path.name} > programs > {name} > words")
+        if not words:
+            raise ConfigError(f"{path.name}: 사업 분류 '{name}'에 words가 없습니다")
+        programs.append(Program(str(name), words))
+    clash = {p.name for p in programs} & set(categories)
+    if clash:
+        raise ConfigError(f"{path.name}: programs와 categories에 같은 이름이 있습니다: {', '.join(sorted(clash))}")
     return KeywordConfig(
         exclude=_str_list(data.get("exclude"), f"{path.name} > exclude"),
         categories=categories,
         track_exclude=track_exclude,
+        programs=tuple(programs),
+        program_fallback=str(data.get("program_fallback") or "기타"),
     )
 
 
@@ -209,6 +235,10 @@ def load_groups(path: Path | None = None) -> GroupConfig:
             name=str(item["name"]),
             ministry=str(item.get("ministry") or ""),
             aliases=_str_list(item.get("aliases"), f"{path.name} > {item['name']} > aliases"),
+            keyword_required=_bool(item.get("keyword_required", True),
+                                   f"{path.name} > {item['name']} > keyword_required"),
+            portal_ministries=_str_list(item.get("portal_ministries"),
+                                        f"{path.name} > {item['name']} > portal_ministries"),
         ))
     names = [g.name for g in groups]
     dup = {n for n in names if names.count(n) > 1}
@@ -244,7 +274,9 @@ def load_groups(path: Path | None = None) -> GroupConfig:
             raise ConfigError(f"{where}: categories에는 위 categories의 name을 적어야 합니다 "
                               f"(가능: {' | '.join(tnames)}){' · 잘못된 값: ' + ', '.join(bad) if bad else ''}")
         mails.append(MailKind(name=str(item["name"]), label=str(item.get("label") or item["name"]),
-                              tracks=mtracks))
+                              tracks=mtracks,
+                              programs=_str_list(item.get("programs"), f"{where} > programs"),
+                              bands=_str_list(item.get("bands"), f"{where} > bands")))
     used = [t for m in mails for t in m.tracks]
     if mails and (len(set(used)) != len(used) or set(used) != set(tnames)):
         raise ConfigError(f"{path.name}: mails는 공고 카테고리({', '.join(tnames)})를 빠짐없이, 한 번씩만 나눠 담아야 합니다")
@@ -333,6 +365,12 @@ def load_config(config_dir: Path | None = None) -> AppConfig:
         if bad:
             raise ConfigError(f"keywords.yaml > {cat.name} > only_in: groups.yaml의 categories에 없는 이름입니다: "
                               f"{', '.join(bad)} (가능: {' | '.join(groups.track_names)})")
+    known_programs = {p.name for p in keywords.programs} | {keywords.program_fallback}
+    for mail in groups.mails:
+        bad = [p for p in mail.programs if p not in known_programs]
+        if bad:
+            raise ConfigError(f"groups.yaml > mails > {mail.name} > programs: keywords.yaml의 programs에 없는 이름입니다: "
+                              f"{', '.join(bad)} (가능: {' | '.join(sorted(known_programs))})")
     return AppConfig(
         keywords=keywords,
         groups=groups,
