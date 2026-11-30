@@ -45,7 +45,7 @@
 {% endif %}
 
 --
-분류/키워드 변경이나 수신 중단은 heecastle@somansa.com 로 회신 부탁드립니다.
+분류/키워드 변경이나 수신 중단은 {% if r.contact %}{{ r.contact }} 로 회신 부탁드립니다.{% else %}회신으로 알려주세요.{% endif %}
 수집 기간 {{ r.period }}
 {% if r.failed_sources %}
 수집 실패 출처: {{ r.failed_sources | join(", ") }}

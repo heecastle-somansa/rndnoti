@@ -197,3 +197,35 @@ def test_iris_ministry_filter():
     assert _ministry_ok("과학기술정보통신부", wanted)
     assert not _ministry_ok("농림축산식품부", wanted) and not _ministry_ok("국토교통부", wanted)
     assert not _ministry_ok("", wanted)
+
+
+def test_two_digit_year_period_and_org_alt():
+    from bs4 import BeautifulSoup
+    from rnd_noti.config import SourceConfig
+    from rnd_noti.sources.common import parse_date
+    from rnd_noti.sources.generic_board import GenericBoardAdapter, last_date
+    assert parse_date("26.11.22 ~ 26.12.14 14:00") == date(2026, 11, 22)
+    assert last_date("26.11.22 ~ 26.12.14 14:00") == date(2026, 12, 14)
+    assert parse_date("v1.2.3") is None and parse_date("2026.11.22") == date(2026, 11, 22)
+    html = """<table class="board"><tbody>
+      <tr><td>KISA2026-04</td><td class="ellipsis w450"><a href="view?seq=S-1795141047928-HCJUWQ2UD&queryString=">2027년 마이데이터 중계 인프라 운영 지원사업</a></td>
+          <td class="date"> 26.11.22 ~ 26.12.14 &nbsp; <strong class="blue">14:00</strong> </td><td>26.11.22</td><td>공고진행중</td></tr>
+    </tbody></table>"""
+    cfg = SourceConfig(id="kisa", name="KISA 위탁과제 공고", group="KISA", type="generic_board",
+                       url="https://cont.kisa.or.kr/advertise/list",
+                       selectors={"row": "table.board tbody tr", "title": "td.ellipsis a", "link": "td.ellipsis a@href",
+                                  "date": "td.date", "deadline": "td.date"},
+                       options={"id_params": ["seq"]})
+    n = GenericBoardAdapter(cfg).parse_rows(html)[0]
+    assert n.posted_at == date(2026, 11, 22) and n.deadline == date(2026, 12, 14)
+    assert n.url.startswith("https://cont.kisa.or.kr/advertise/view?seq=S-1795141047928")
+    biz = """<table><tbody><tr><td>1</td><td>기술</td><td class="txt_l"><a href="x?pblancId=P1">AX 사업</a></td>
+      <td>2026-11-01 ~ 2026-11-30</td><td>과학기술정보통신부</td><td>대구디지털혁신진흥원</td><td>2026-11-01</td></tr>
+      <tr><td>2</td><td>경영</td><td class="txt_l"><a href="x?pblancId=P2">시설개선</a></td>
+      <td>2026-11-01 ~ 2026-11-30</td><td>충청남도</td><td>기초자치단체</td><td>2026-11-01</td></tr></tbody></table>"""
+    bcfg = SourceConfig(id="bizinfo", name="기업마당", group="통합포털", type="generic_board", url="https://www.bizinfo.go.kr/a",
+                        selectors={"row": "table tbody tr", "title": "td.txt_l a", "link": "td.txt_l a@href",
+                                   "org": "td:nth-of-type(6)", "org_alt": "td:nth-of-type(5)"},
+                        options={"id_params": ["pblancId"]})
+    rows = GenericBoardAdapter(bcfg).parse_rows(biz)
+    assert [r.org for r in rows] == ["대구디지털혁신진흥원", "충청남도"]

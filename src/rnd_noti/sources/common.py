@@ -5,6 +5,7 @@ import re
 from datetime import date
 
 _DATE = re.compile(r"(\d{4})[-./년\s]*(\d{1,2})[-./월\s]*(\d{1,2})")
+_DATE_YY = re.compile(r"(?<![\d.])(\d{2})\.(\d{1,2})\.(\d{1,2})(?![\d.])")
 _REVISION_MARK = re.compile(r"[\[\(【<]\s*(정정|재공고|변경|재공모|연장)\s*[\]\)】>]|정정공고|재공고")
 
 
@@ -19,7 +20,13 @@ def parse_date(value: object) -> date | None:
         text = f"{text[:4]}-{text[4:6]}-{text[6:8]}"
     m = _DATE.search(text)
     if not m:
-        return None
+        m2 = _DATE_YY.search(text)           # '26.11.22'처럼 연도를 두 자리로 쓴 목록 (KISA 전자계약 등)
+        if not m2:
+            return None
+        try:
+            return date(2000 + int(m2.group(1)), int(m2.group(2)), int(m2.group(3)))
+        except ValueError:
+            return None
     try:
         return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
     except ValueError:

@@ -82,6 +82,7 @@ class Report:
     mail_name: str = ""                 # 나눠 보내는 메일의 이름 (예: 입찰). 1통으로 보내면 빈 값
     ongoing: int = 0                    # 진행 중(지난주 이전 공고) 건수
     manual_sources: list[tuple[str, str]] = field(default_factory=list)   # 직접 확인할 출처 (이름, 주소)
+    contact: str = ""                   # 푸터에 안내할 회신 주소 (Secrets MAIL_REPLY_TO, 없으면 ADMIN_EMAIL)
 
 
 def dday(item: Item, today: date) -> tuple[str, str, int | None]:
