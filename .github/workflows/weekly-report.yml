@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "실행 모드 (dry-run: 미리보기 파일만 / test: 운영자에게만 테스트 메일 / normal: 실제 발송 / check_sources: 출처 점검)"
+        description: "실행 모드 (dry-run: 미리보기 파일만 / test: 운영자에게만 테스트 메일 / send: 구독자 전원에게 지금 1번 발송(최근 7일) / normal: 실제 발송 / check_sources: 출처 점검)"
         type: choice
-        options: [dry-run, test, normal, check_sources]
+        options: [dry-run, test, send, normal, check_sources]
         default: dry-run
 
 permissions:
@@ -75,7 +75,7 @@ jobs:
         run: python -m rnd_noti.main --mode "$RUN_MODE"
 
       - name: Upload preview / check result
-        if: always() && github.event_name != 'schedule' && inputs.mode != 'normal'
+        if: always() && github.event_name != 'schedule' && inputs.mode != 'normal' && inputs.mode != 'send'
         uses: actions/upload-artifact@v6
         with:
           name: rnd-noti-${{ github.run_number }}
@@ -84,7 +84,7 @@ jobs:
           retention-days: 14
 
       - name: Commit state
-        if: success() && (github.event_name == 'schedule' || inputs.mode == 'normal')
+        if: success() && (github.event_name == 'schedule' || inputs.mode == 'normal' || inputs.mode == 'send')
         run: |
           git config user.name "rnd-noti-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

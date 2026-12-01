@@ -106,3 +106,18 @@ def test_subject_omits_prespec_when_zero():
     assert r.subject.endswith("— 신규 공고 1건") and r.heading.endswith("이번 주 신규 공고 1건")
     r = build_report([main, pre], ["망분리·VDI"], CFG2.groups, today, today, today, [], mail=MAILS[0])
     assert r.subject.endswith("— 신규 공고 1건, 사전규격/수요조사 1건")
+
+def test_manual_send_goes_to_subscribers_and_keeps_schedule_window(tmp_path):
+    import json as _json
+    from rnd_noti.main import run_weekly
+    from tests.test_step7_run import adapters, mailer
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "last_run.json").write_text(_json.dumps({"last_success_date": "2026-11-02"}), encoding="utf-8")
+    assert run_weekly(CFG2, {**ENV, "RUN_TRIGGER": "workflow_dispatch"}, date(2026, 11, 9), tmp_path / "out", state,
+                      dry_run=False, manual_send=True, adapter_factory=adapters(), mailer_factory=mailer()) == 0
+    to = {m["To"] for m in sent_messages()}
+    assert "me@corp.example" in to and "admin@corp.example" not in to       # 구독자에게 실제 발송
+    assert not any(m["Subject"].startswith("[테스트") for m in sent_messages())
+    assert _json.loads((state / "last_run.json").read_text(encoding="utf-8"))["last_success_date"] == "2026-11-02"
+    assert (state / "seen.json").exists()                                    # 보낸 공고는 기록

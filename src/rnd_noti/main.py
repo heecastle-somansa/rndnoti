@@ -3,6 +3,7 @@
     python -m rnd_noti.main --mode normal          정상: 메일 발송 + 상태 갱신
     python -m rnd_noti.main --mode dry-run         미리보기: HTML 파일만 저장, 발송·상태 갱신 없음
     python -m rnd_noti.main --mode check_sources   출처 점검: 출처별 수집 결과만 운영자에게
+    python -m rnd_noti.main --mode send            수시 발송: 최근 7일 공고로 구독자 전원에게 지금 1번 발송 (예약 일정과 무관)
     python -m rnd_noti.main --mode test            테스트 메일: 최근 7일 공고로 구독자별 메일을 만들어 운영자에게만 발송 (상태 갱신 없음)
     python -m rnd_noti.main --mode validate        설정 검사: config/*.yaml 형식만 확인 (접속·발송 없음)
 
@@ -266,22 +267,27 @@ OPEN_LOOKBACK_DAYS = 60   # 부처별(R&D·바우처) 출처는 아직 모집 �
 
 
 def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path, *, dry_run: bool,
-               adapter_factory=create_adapter, mailer_factory=Mailer, test: bool = False) -> int:
+               adapter_factory=create_adapter, mailer_factory=Mailer, test: bool = False,
+               manual_send: bool = False) -> int:
     """test=True: 최근 7일 공고로 구독자별 메일을 만들어 운영자(ADMIN_EMAIL)에게만 보낸다.
     구독자에게는 보내지 않고 실행 상태(state/)도 바꾸지 않는다."""
     last_run = st.load_last_run(state_dir / "last_run.json")
-    if not dry_run and not test and env.get("RUN_TRIGGER") == "schedule" and last_run == today:
+    if not dry_run and not test and not manual_send and env.get("RUN_TRIGGER") == "schedule" and last_run == today:
         # 예약 실행을 두 번 걸어 두었으므로(지연 대비), 오늘 이미 보냈으면 두 번째는 건너뛴다
         log(f"오늘({today}) 이미 발송했습니다. 예약 실행을 건너뜁니다")
         return 0
     since, until = st.collection_window(last_run, today)
+    if manual_send:
+        # 수시 발송: 정기 발송과 같은 모양으로 최근 7일 공고를 담아 구독자 전원에게 지금 보낸다
+        since, until = today - timedelta(days=TEST_DAYS), today
     if test:
         since, until = today - timedelta(days=TEST_DAYS), today
         admins = find_addresses(env.get("ADMIN_EMAIL", ""))
         if not admins:
             log("테스트 메일을 받을 주소가 없습니다. Secrets의 ADMIN_EMAIL에 메일 주소를 넣어 주세요")
             return 1
-    log(f"수집 기간: {since} ~ {until} ({'테스트' if test else '미리보기' if dry_run else '정상'} 모드)")
+    mode_name = '테스트' if test else '수시 발송' if manual_send else '미리보기' if dry_run else '정상'
+    log(f"수집 기간: {since} ~ {until} ({mode_name} 모드)")
     try:
         subs = _subscribers(cfg, env, dry_run)
     except SubscriberError as exc:
@@ -336,7 +342,8 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
             e.notice = replace(e.notice, agency_group=shown[e.notice.source])
         elif e.notice.source in portal:
             e.notice = replace(e.notice, agency_group=assign_group(e.notice.org, cfg.groups, e.notice.ministry))
-    if test:
+    full_seen = seen
+    if test or manual_send:
         # 수집 기간(최근 7일) 안에 이미 보낸 공고도 '신규'로 다시 보여 주어 실제 주간 메일과 같은 모양을 만든다
         seen = {u: e for u, e in seen.items() if e.first_sent < since}
     log(f"정리된 공고 {len(pool)}건, 구독자 {len(subs)}명")
@@ -409,8 +416,13 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
         admin_error(env, "일부 구독자 발송 실패", send_failed, mailer_factory)
         return 1
 
-    new_seen = st.prune_seen(update_seen(seen, sent_items, today), today)
+    new_seen = st.prune_seen(update_seen(full_seen, sent_items, today), today)
     st.save_seen(new_seen, state_dir / "seen.json")
+    if manual_send:
+        # 보낸 공고만 기록하고 '마지막 실행일'은 그대로 둔다 → 다음 정기 발송의 수집 기간이 줄지 않고,
+        # 이번에 보낸 공고는 다음 정기 메일에서 카드가 아니라 '진행 중' 목록으로 나온다
+        log(f"수시 발송 완료: seen {len(new_seen)}건 기록, 정기 발송 일정·수집 기간은 바꾸지 않음")
+        return 0
     st.save_last_run(today, state_dir / "last_run.json")
     st.save_health(health, state_dir / "source_health.json")
     if alerts:
@@ -423,7 +435,7 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description="R&D Noti 주간 공고 메일")
-    p.add_argument("--mode", choices=["normal", "dry-run", "test", "check_sources", "validate"],
+    p.add_argument("--mode", choices=["normal", "dry-run", "test", "send", "check_sources", "validate"],
                    default=os.environ.get("RUN_MODE") or "dry-run")
     p.add_argument("--today", help="기준일 YYYY-MM-DD (테스트용, 기본은 한국 시간 오늘)")
     p.add_argument("--out", default=str(ROOT / "output"))
@@ -452,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "check_sources":
         return run_check_sources(cfg, env, today, out)
     return run_weekly(cfg, env, today, out, st.STATE_DIR, dry_run=(args.mode == "dry-run"),
-                      test=(args.mode == "test"))
+                      test=(args.mode == "test"), manual_send=(args.mode == "send"))
 
 
 if __name__ == "__main__":
