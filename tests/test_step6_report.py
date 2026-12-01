@@ -62,8 +62,8 @@ def test_subject_counts_and_sections():
     items.append(item("k1", "망분리 R&D", group="KISA"))
     items.append(item("r1", "VDI 리마인드", KIND_REMINDER, deadline=date(2026, 11, 11)))
     r = report_of(items)
-    assert r.subject == "[R&D Noti] 11월 2주차 — 신규 9건, 마감 임박 9건"
-    assert r.heading == "이번 주 신규 공고 9건, 마감 임박 9건"
+    assert r.subject == "[R&D Noti] 11월 2주차 — 신규 공고 8건, 사전규격/수요조사 1건"
+    assert r.heading == "이번 주 신규 공고 8건, 사전규격/수요조사 1건"
     assert (r.new_main, r.new_pre, r.urgent) == (8, 1, 9)   # D-1~7 일곱 건 + 의견 D-4 + 리마인드 D-2
     assert [s.name for s in r.sections] == ["나라장터", "KISA"]   # 3.2 순서, 빈 섹션 생략
     s = r.sections[0]
