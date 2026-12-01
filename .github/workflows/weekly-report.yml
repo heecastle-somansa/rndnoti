@@ -13,10 +13,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "실행 모드 (dry-run: 미리보기 파일만 / test: 운영자에게만 테스트 메일 / send: 구독자 전원에게 지금 1번 발송(최근 7일) / normal: 실제 발송 / check_sources: 출처 점검)"
+        description: "실행 모드 (테스트: 운영자에게만 미리보기 메일 / 수동실행: 구독자 전원에게 지금 1번 발송(최근 7일) / 정기실행: 매주 월요일 발송과 똑같이 실행)"
         type: choice
-        options: [dry-run, test, send, normal, check_sources]
-        default: dry-run
+        options: [테스트, 수동실행, 정기실행]
+        default: 테스트
 
 permissions:
   contents: write                  # state/ 파일을 저장소에 다시 커밋하기 위해 필요
@@ -60,7 +60,8 @@ jobs:
 
       - name: Run
         env:
-          RUN_MODE: ${{ github.event_name == 'schedule' && 'normal' || inputs.mode }}
+          # 버튼 이름 → 프로그램 모드: 테스트=test, 수동실행=send, 정기실행=normal (예약 실행은 항상 normal)
+          RUN_MODE: ${{ github.event_name == 'schedule' && 'normal' || (inputs.mode == '수동실행' && 'send') || (inputs.mode == '정기실행' && 'normal') || 'test' }}
           RUN_TRIGGER: ${{ github.event_name }}
           PYTHONPATH: src
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
@@ -74,17 +75,8 @@ jobs:
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
         run: python -m rnd_noti.main --mode "$RUN_MODE"
 
-      - name: Upload preview / check result
-        if: always() && github.event_name != 'schedule' && inputs.mode != 'normal' && inputs.mode != 'send'
-        uses: actions/upload-artifact@v6
-        with:
-          name: rnd-noti-${{ github.run_number }}
-          path: output/
-          if-no-files-found: warn
-          retention-days: 14
-
       - name: Commit state
-        if: success() && (github.event_name == 'schedule' || inputs.mode == 'normal' || inputs.mode == 'send')
+        if: success() && (github.event_name == 'schedule' || inputs.mode == '정기실행' || inputs.mode == '수동실행')
         run: |
           git config user.name "rnd-noti-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
