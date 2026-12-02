@@ -17,11 +17,12 @@
 <!--[if mso]><table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:640px; width:100%; background-color:#ffffff; border:1px solid #e4e7ec;">
 
-  {# ── 머리말: 주차 · 제목줄 · 분류/키워드 ── #}
+  {# ── 머리말: 주차 · 제목줄 · 분류(부처별 메일만) · 키워드 ── #}
   <tr><td style="padding:24px 24px 8px 24px; {{ F }}">
     <div style="{{ F }} font-size:13px; color:#475467; font-weight:bold;">{{ r.week }}</div>
     <div style="{{ F }} font-size:21px; line-height:30px; color:#101828; font-weight:bold; padding-top:4px;">{{ r.heading }}</div>
-    <div style="{{ F }} font-size:13px; line-height:20px; color:#475467; padding-top:6px;">분류/키워드 : {{ r.categories }}</div>
+    {% if r.programs %}<div style="{{ F }} font-size:13px; line-height:20px; color:#475467; padding-top:6px;"><b>분류</b> : {{ r.programs }}</div>{% endif %}
+    <div style="{{ F }} font-size:13px; line-height:20px; color:#475467; padding-top:{% if r.programs %}2{% else %}6{% endif %}px;"><b>키워드</b> : {{ r.categories }}</div>
   </td></tr>
 
   {# ── 요약 카드 3개 (모바일에서도 3칸 유지) ── #}

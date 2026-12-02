@@ -71,7 +71,7 @@ class Report:
     subject: str
     week: str
     heading: str
-    categories: str
+    categories: str                     # 키워드 분류 (구독자가 받는 키워드)
     new_main: int
     new_pre: int
     urgent: int
@@ -83,6 +83,7 @@ class Report:
     ongoing: int = 0                    # 진행 중(지난주 이전 공고) 건수
     manual_sources: list[tuple[str, str]] = field(default_factory=list)   # 직접 확인할 출처 (이름, 주소)
     contact: str = ""                   # 푸터에 안내할 회신 주소 (Secrets MAIL_REPLY_TO, 없으면 ADMIN_EMAIL)
+    programs: str = ""                  # 사업 분류 (부처별 메일만. 입찰 메일은 빈 값)
 
 
 def dday(item: Item, today: date) -> tuple[str, str, int | None]:
@@ -128,7 +129,7 @@ def _section_order(groups: GroupConfig) -> tuple[list[str], dict[str, str]]:
 def build_report(items: list[Item], categories: list[str], groups: GroupConfig, today: date,
                  since: date, until: date, failed_sources: list[str],
                  manual_sources: list[tuple[str, str]] | None = None,
-                 mail: MailKind | None = None) -> Report:
+                 mail: MailKind | None = None, programs: list[str] | None = None) -> Report:
     """mail을 주면 그 메일에 담을 공고 카테고리만 모아 메일 1통 분량을 만든다."""
     if mail is not None:
         items = [i for i in items if i.notice.track in mail.tracks]
@@ -187,6 +188,7 @@ def build_report(items: list[Item], categories: list[str], groups: GroupConfig, 
         heading = f"{mail.label} — {heading}"
     return Report(
         subject=subject, week=week, heading=heading, categories=", ".join(categories),
+        programs=", ".join(programs or mail.programs) if mail is not None and mail.programs else "",
         new_main=new_main, new_pre=new_pre, urgent=urgent, total_new=len(fresh), sections=sections,
         period=f"{since:%Y.%m.%d} ~ {until:%Y.%m.%d}", failed_sources=failed_sources,
         mail_name=mail.name if mail else "", ongoing=ongoing,
