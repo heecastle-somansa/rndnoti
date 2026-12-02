@@ -27,10 +27,8 @@
 
 ```json
 [
-  {"name": "본인", "email": "me@example.com", "active": true,
-   "categories": ["망분리·VDI", "보안 일반", "바우처·인프라 지원"]},
-  {"name": "지인", "email": "friend@example.com", "active": true,
-   "categories": ["생체인증·출입보안"],
+  {"name": "본인", "email": "me@example.com", "active": true, "categories": ["전체"]},
+  {"name": "입찰 담당", "email": "bid@example.com", "active": true, "categories": ["전체"],
    "source_categories": ["입찰"]}
 ]
 ```
