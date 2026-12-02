@@ -1,6 +1,7 @@
 {{ r.week }}
 {{ r.heading }}
-분류/키워드 : {{ r.categories }}
+{% if r.programs %}분류 : {{ r.programs }}
+{% endif %}키워드 : {{ r.categories }}
 
 신규 공고 {{ r.new_main }} | 사전규격/수요조사 {{ r.new_pre }} | 마감 임박 {{ r.urgent }}
 {% if not r.sections %}

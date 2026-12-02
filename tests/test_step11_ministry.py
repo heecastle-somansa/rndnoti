@@ -91,3 +91,18 @@ def test_subscriber_all_keyword_categories():
     assert set(me.categories) == set(KW.categories)
     for removed in ("AX", "생성형 AI", "네트워크", "생체인증·출입보안"):      # 2026-11-30 ~ 12-02 삭제
         assert removed not in KW.categories
+
+
+def test_header_shows_programs_and_keywords_separately():
+    bid_mail, rnd_mail = G.mails
+    r = build_report([], ME.categories, G, TODAY, SINCE, TODAY, [], mail=rnd_mail)
+    html, text = render(r)
+    assert r.programs == ", ".join(rnd_mail.programs)
+    assert "분류 : R&D 과제, 실증·구축" in text and "키워드 : 망분리·VDI" in text
+    assert "<b>분류</b> : R&amp;D 과제" in html and "<b>키워드</b> : 망분리·VDI" in html
+    assert "분류/키워드 :" not in text
+    r = build_report([], ME.categories, G, TODAY, SINCE, TODAY, [], mail=bid_mail)
+    html, text = render(r)
+    assert r.programs == "" and "분류 :" not in text and "키워드 : 망분리·VDI" in text   # 입찰 메일은 키워드만
+    r = build_report([], ME.categories, G, TODAY, SINCE, TODAY, [], mail=rnd_mail, programs=["R&D 과제"])
+    assert r.programs == "R&D 과제"                                                   # 구독자별 분류 지정

@@ -356,7 +356,7 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
         items = select_for_subscriber(pool, seen, sub, cfg.keywords, today, since=since, rules=rules)
         for mail, mail_items in split_by_mail(items, cfg.groups.mails):
             report = build_report(mail_items, sub.categories, cfg.groups, today, since, until, failed,
-                                  cfg.manual_sources, mail)
+                                  cfg.manual_sources, mail, programs=sub.programs)
             report.contact = contact
             html, text = render(report)
             subject = f"[테스트 · {sub.name} 메일] {report.subject}" if test else report.subject
