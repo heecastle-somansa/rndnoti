@@ -84,10 +84,10 @@ def test_ministry_bands_and_order_in_mail():
 
 
 def test_subscriber_all_keyword_categories():
-    raw = '[{"name":"본인","email":"me@x.example","categories":["전체"]},' \
-          '{"name":"지인","email":"f@x.example","categories":["생체인증·출입보안"]}]'
+    raw = '[{"name":"본인","email":"me@x.example","categories":["전체"]}]'
     subs, warnings = load_subscribers(raw, KW, {s.id for s in CFG.sources}, G)
-    me, friend = subs
-    assert "개인정보" in me.categories and "EDR" in me.categories and "생체인증·출입보안" not in me.categories
-    assert "AX" not in KW.categories and "생성형 AI" not in KW.categories      # 2026-11-30 삭제
-    assert friend.categories == ["생체인증·출입보안"] and not warnings
+    me = subs[0]
+    assert "개인정보" in me.categories and "EDR" in me.categories and not warnings
+    assert set(me.categories) == set(KW.categories)
+    for removed in ("AX", "생성형 AI", "네트워크", "생체인증·출입보안"):      # 2026-11-30 ~ 12-02 삭제
+        assert removed not in KW.categories
