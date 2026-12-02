@@ -4,7 +4,7 @@
     python -m rnd_noti.main --mode dry-run         미리보기: HTML 파일만 저장, 발송·상태 갱신 없음
     python -m rnd_noti.main --mode check_sources   출처 점검: 출처별 수집 결과만 운영자에게
     python -m rnd_noti.main --mode send            수시 발송: 최근 7일 공고로 구독자 전원에게 지금 1번 발송 (예약 일정과 무관)
-    python -m rnd_noti.main --mode test            테스트 메일: 최근 7일 공고로 구독자별 메일을 만들어 운영자에게만 발송 (상태 갱신 없음)
+    python -m rnd_noti.main --mode test            테스트 메일: 최근 7일 공고로 운영자 본인 메일만 만들어 운영자에게 발송 (상태 갱신 없음)
     python -m rnd_noti.main --mode validate        설정 검사: config/*.yaml 형식만 확인 (접속·발송 없음)
 
 비밀값은 환경변수(GitHub Secrets)에서 읽는다. 로그에는 구독자 name만 쓴다.
@@ -269,7 +269,8 @@ OPEN_LOOKBACK_DAYS = 60   # 부처별(R&D·바우처) 출처는 아직 모집 �
 def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path, *, dry_run: bool,
                adapter_factory=create_adapter, mailer_factory=Mailer, test: bool = False,
                manual_send: bool = False) -> int:
-    """test=True: 최근 7일 공고로 구독자별 메일을 만들어 운영자(ADMIN_EMAIL)에게만 보낸다.
+    """test=True: 최근 7일 공고로 운영자 본인(ADMIN_EMAIL과 같은 주소의 구독자) 메일을 만들어 운영자에게만 보낸다.
+    (그런 구독자가 없으면 모든 구독자의 메일을 운영자에게 보낸다)
     구독자에게는 보내지 않고 실행 상태(state/)도 바꾸지 않는다."""
     last_run = st.load_last_run(state_dir / "last_run.json")
     if not dry_run and not test and not manual_send and env.get("RUN_TRIGGER") == "schedule" and last_run == today:
@@ -295,6 +296,15 @@ def run_weekly(cfg: AppConfig, env, today: date, out_dir: Path, state_dir: Path,
         if not dry_run:
             admin_error(env, "구독자 목록 오류", [str(exc)], mailer_factory)
         return 1
+
+    if test:
+        # 테스트는 운영자 본인 메일만: 구독자 중 ADMIN_EMAIL과 주소가 같은 사람의 메일만 만든다
+        admin_set = {a.lower() for a in admins}
+        mine = [s for s in subs if s.email.strip().lower() in admin_set]
+        if mine:
+            subs = mine
+        else:
+            log("구독자 중 ADMIN_EMAIL과 같은 주소가 없어 모든 구독자의 메일을 운영자에게 보냅니다")
 
     prev_health = st.load_health(state_dir / "source_health.json")
     bid_tracks = {t for m in cfg.groups.mails if not m.programs for t in m.tracks}

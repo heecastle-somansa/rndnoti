@@ -121,3 +121,17 @@ def test_manual_send_goes_to_subscribers_and_keeps_schedule_window(tmp_path):
     assert not any(m["Subject"].startswith("[테스트") for m in sent_messages())
     assert _json.loads((state / "last_run.json").read_text(encoding="utf-8"))["last_success_date"] == "2026-11-02"
     assert (state / "seen.json").exists()                                    # 보낸 공고는 기록
+
+
+def test_test_mode_only_admins_own_mail(tmp_path):
+    import json as _json
+    from rnd_noti.main import run_weekly
+    from tests.test_step7_run import SUBS, adapters, mailer
+    state = tmp_path / "state"
+    state.mkdir()
+    env = dict(ENV, ADMIN_EMAIL="Me@corp.example")   # 운영자 = 구독자 '본인'
+    assert run_weekly(CFG2, env, date(2026, 11, 9), tmp_path / "out", state, dry_run=False, test=True,
+                      adapter_factory=adapters(), mailer_factory=mailer()) == 0
+    msgs = sent_messages()
+    assert msgs and {m["To"] for m in msgs} == {"Me@corp.example"}
+    assert all("본인 메일" in m["Subject"] for m in msgs)               # 지인 메일은 만들지 않음
