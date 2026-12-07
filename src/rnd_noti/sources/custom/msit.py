@@ -3,7 +3,7 @@
 과기정통부 게시판은 빈 표를 먼저 그리고, 페이지 안의 스크립트가 제목·등록일을 채워 넣는다.
 그래서 CSS 선택자로는 읽을 수 없고, 스크립트 속 값을 직접 읽는다.
 
-  행 순서·글 번호 : onclick="fn_detail(3186915);" ... id="td_NO_0"
+  행 순서·글 번호 : onclick="fn_detail(3186915); return false;" ... id="td_NO_0"
   제목            : sHtml+= unescape('제목');  →  $('#td_'+'NTT_SJ'+'_0').html(sHtml);
   등록일          : $('#td_'+'REG_DT'+'_0').html('Nov 10, 2026');   (주석 처리된 줄은 무시)
 """
@@ -24,7 +24,8 @@ from ..registry import register
 VIEW_URL = "https://www.msit.go.kr/bbs/view.do?sCode=user&mId=311&mPid=121&bbsSeqNo=100&nttSeqNo={id}"
 MAX_PAGES = 3
 
-_ROW = re.compile(r"fn_detail\((\d+)\);\"[^>]*>\s*<div[^>]*id=\"td_NO_(\d+)\"")
+# 2026-12: onclick 끝에 'return false;'가 붙어도 읽도록
+_ROW = re.compile(r"fn_detail\((\d+)\);[^\"]*\"[^>]*>\s*<div[^>]*id=\"td_NO_(\d+)\"")
 _TITLE_PART = re.compile(r"sHtml\+=\s*unescape\('((?:[^'\\]|\\.)*)'\)")
 _TITLE_SET = re.compile(r"\$\('#td_'\+'NTT_SJ'\+'_(\d+)'\)\.html\(sHtml\)")
 _DATE_SET = re.compile(r"\$\('#td_'\+'REG_DT'\+'_(\d+)'\)\.html\('([^']+)'\)")

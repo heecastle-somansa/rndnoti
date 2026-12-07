@@ -114,7 +114,8 @@ def deadline_in_text(text: str, posted: date | None = None) -> date | None:
     for i, line in enumerate(lines):
         if not any(w in line.replace(" ", "") for w in _PERIOD_WORDS):
             continue
-        found = _period_end(line) or (_period_end(lines[i + 1]) if i + 1 < len(lines) and not _FULL.search(line) else None)
+        # 날짜나 기간 끝이 다음 줄로 넘어간 경우(글자 꾸밈 태그로 줄이 갈림)까지 본다
+        found = _period_end(line) or (_period_end(line + " " + lines[i + 1]) if i + 1 < len(lines) else None)
         if found and (posted is None or posted <= found <= posted + timedelta(days=366)):
             return found
     return None
