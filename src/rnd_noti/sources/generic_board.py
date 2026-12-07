@@ -8,6 +8,8 @@ selectors (값 형식: "CSS선택자" 또는 "CSS선택자@속성", 속성만 "@
   link      : 상세 링크 (필수). 예) "td.subject a@href", "@onclick"
   date      : 게시일 (권장. 없으면 기간 필터 없이 모두 수집)
   deadline  : 마감일 (선택. 글자 안의 마지막 날짜를 마감일로 본다. "2026-11-01 ~ 2026-11-30" → 11-30)
+  date_open : 접수 시작일 (선택). 이미 접수가 시작됐고 게시일보다 늦으면 이 날을 게시일로 본다
+              (미리 등록해 두고 나중에 접수를 여는 공고가 수집 기간에 빠지지 않게)
   org       : 기관명 (선택)
 
 options
@@ -22,11 +24,13 @@ options
   id_params     : 상세 주소에서 공고 ID로 쓸 파라미터 이름 목록 (link_regex가 없을 때)
   title_remove  : 공고명에서 지울 글자 (정규식 목록). 예) ["\\(새 글\\)", "첨부파일 있음"]
   encoding      : 글자가 깨질 때만 지정 (예: euc-kr)
+  detail_deadline: true면 목록에 마감일이 없는 공고는 상세 화면 본문(접수기간·신청기간·공고기간·마감)에서 찾는다
 """
 from __future__ import annotations
 
 import re
-from datetime import date
+from dataclasses import replace
+from datetime import date, timedelta
 from typing import Any, Mapping
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
@@ -78,6 +82,43 @@ def last_date(text: str) -> date | None:
     """글자 안의 마지막 날짜 (기간 표기의 끝 날짜)."""
     found = _DATE_ANY.findall(text or "")
     return parse_date(found[-1]) if found else None
+
+
+_PERIOD_WORDS = ("마감", "접수기간", "신청기간", "제출기한", "제출기간", "공고기간", "공모기간", "모집기간", "조사기간")
+_FULL = re.compile(r"(20\d{2})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})")
+# 기간의 끝: "~ 2026. 12. 4.", "~ 12월 23일", "~ 23일(수)"처럼 연·월을 생략하기도 한다
+_END = re.compile(r"^\s*\S{0,4}?\s*~\s*(?:(20\d{2})\s*[-./년]\s*)?(?:(\d{1,2})\s*[-./월]\s*)?(\d{1,2})(?![\d:])")
+
+
+def _period_end(text: str) -> date | None:
+    start = _FULL.search(text)
+    if not start:
+        return None
+    y, m, d = (int(g) for g in start.groups())
+    end = _END.match(text[start.end():])
+    try:
+        if not end:     # 날짜 하나뿐이거나 '~2026.11.18까지'처럼 끝 날짜만 적은 경우
+            return date(y, m, d) if "~" not in text[start.end():] else None
+        ey, em = int(end.group(1) or y), int(end.group(2) or m)
+        result = date(ey, em, int(end.group(3)))
+        return result if result >= date(y, m, d) else date(ey + 1, em, int(end.group(3)))
+    except ValueError:
+        return None
+
+
+def deadline_in_text(text: str, posted: date | None = None) -> date | None:
+    """상세 본문에서 마감일: '접수기간/신청기간/공고기간/마감' 줄(날짜가 다음 줄이면 다음 줄까지)의 기간 끝 날짜.
+    posted를 주면 게시일보다 앞서거나 1년 넘게 뒤인 날짜(본문 오타 '2062.11.12' 등)는 건너뛴다."""
+    text = re.sub("[〜∼～]", "~", text or "")
+    lines = [" ".join(l.split()) for l in text.splitlines() if l.strip()]
+    for i, line in enumerate(lines):
+        if not any(w in line.replace(" ", "") for w in _PERIOD_WORDS):
+            continue
+        # 날짜나 기간 끝이 다음 줄로 넘어간 경우(글자 꾸밈 태그로 줄이 갈림)까지 본다
+        found = _period_end(line) or (_period_end(line + " " + lines[i + 1]) if i + 1 < len(lines) else None)
+        if found and (posted is None or posted <= found <= posted + timedelta(days=366)):
+            return found
+    return None
 
 
 def clean_url(url: str) -> str:
@@ -142,7 +183,7 @@ class GenericBoardAdapter(SourceAdapter):
         url = clean_url(urljoin(self.cfg.url, raw))
         return url, notice_id_from_url(url, self.opt.get("id_params"))
 
-    def parse_rows(self, html: str) -> list[Notice]:
+    def parse_rows(self, html: str, today: date | None = None) -> list[Notice]:
         sel = self.cfg.selectors
         soup = BeautifulSoup(html, "html.parser")
         notices: list[Notice] = []
@@ -157,6 +198,9 @@ class GenericBoardAdapter(SourceAdapter):
             posted = parse_date(extract(row, sel.get("date"))) if sel.get("date") else None
             if sel.get("date") and posted is None:
                 posted = last_date(extract(row, sel.get("date")))
+            opened = parse_date(extract(row, sel.get("date_open"))) if sel.get("date_open") else None
+            if opened and posted and posted < opened <= (today or date.max):
+                posted = opened
             notices.append(Notice(
                 uid=f"{self.cfg.id}:{nid}",
                 source=self.cfg.id,
@@ -195,7 +239,7 @@ class GenericBoardAdapter(SourceAdapter):
 
         result: dict[str, Notice] = {}
         for i in range(max_pages):
-            rows = self.parse_rows(self._page_html(start + i if has_paging else None))
+            rows = self.parse_rows(self._page_html(start + i if has_paging else None), until)
             if i == 0 and not rows:
                 raise SourceError("목록에서 공고를 찾지 못했습니다(화면 구조 변경 또는 접속 차단 가능성)")
             in_range = [n for n in rows if n.posted_at is None or since <= n.posted_at <= until]
@@ -206,4 +250,19 @@ class GenericBoardAdapter(SourceAdapter):
             dated = [n for n in rows if n.posted_at]
             if not rows or (sorted_desc and dated and dated[-1].posted_at < since):
                 break
+        if self.opt.get("detail_deadline"):
+            for uid, n in result.items():
+                if n.deadline is None and n.url:
+                    result[uid] = replace(n, deadline=self._detail_deadline(n.url, n.posted_at))
         return list(result.values())
+
+    def _detail_deadline(self, url: str, posted: date | None) -> date | None:
+        try:
+            resp = self.http.get(url)
+        except SourceError:
+            return None          # 상세 화면을 못 읽어도 목록 수집은 그대로 둔다
+        if not resp.encoding or resp.encoding.lower() == "iso-8859-1":
+            resp.encoding = resp.apparent_encoding or "utf-8"
+        text = BeautifulSoup(resp.text, "html.parser").get_text("\n")
+        # 본문을 HTML 글자 그대로 담아 두는 게시판(중기부)이 있어 한 번 더 풀어 준다
+        return deadline_in_text(BeautifulSoup(text, "html.parser").get_text("\n"), posted)
