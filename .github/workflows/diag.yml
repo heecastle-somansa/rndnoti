@@ -9,3 +9,5 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt
       - run: python diag_probe.py
+      - uses: actions/upload-artifact@v4
+        with: {name: pages, path: "*.html"}
