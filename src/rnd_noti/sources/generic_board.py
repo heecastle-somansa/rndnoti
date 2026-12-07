@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Mapping
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
@@ -84,7 +84,7 @@ def last_date(text: str) -> date | None:
     return parse_date(found[-1]) if found else None
 
 
-_PERIOD_WORDS = ("마감", "접수기간", "신청기간", "제출기한", "제출기간", "공고기간")
+_PERIOD_WORDS = ("마감", "접수기간", "신청기간", "제출기한", "제출기간", "공고기간", "공모기간", "모집기간", "조사기간")
 _FULL = re.compile(r"(20\d{2})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})")
 # 기간의 끝: "~ 2026. 12. 4.", "~ 12월 23일", "~ 23일(수)"처럼 연·월을 생략하기도 한다
 _END = re.compile(r"^\s*\S{0,4}?\s*~\s*(?:(20\d{2})\s*[-./년]\s*)?(?:(\d{1,2})\s*[-./월]\s*)?(\d{1,2})(?![\d:])")
@@ -97,8 +97,8 @@ def _period_end(text: str) -> date | None:
     y, m, d = (int(g) for g in start.groups())
     end = _END.match(text[start.end():])
     try:
-        if not end:
-            return date(y, m, d) if "~" not in text else None
+        if not end:     # 날짜 하나뿐이거나 '~2026.11.18까지'처럼 끝 날짜만 적은 경우
+            return date(y, m, d) if "~" not in text[start.end():] else None
         ey, em = int(end.group(1) or y), int(end.group(2) or m)
         result = date(ey, em, int(end.group(3)))
         return result if result >= date(y, m, d) else date(ey + 1, em, int(end.group(3)))
@@ -106,14 +106,16 @@ def _period_end(text: str) -> date | None:
         return None
 
 
-def deadline_in_text(text: str) -> date | None:
-    """상세 본문에서 마감일: '접수기간/신청기간/공고기간/마감' 줄(날짜가 다음 줄이면 다음 줄까지)의 기간 끝 날짜."""
-    lines = [" ".join(l.split()) for l in (text or "").splitlines() if l.strip()]
+def deadline_in_text(text: str, posted: date | None = None) -> date | None:
+    """상세 본문에서 마감일: '접수기간/신청기간/공고기간/마감' 줄(날짜가 다음 줄이면 다음 줄까지)의 기간 끝 날짜.
+    posted를 주면 게시일보다 앞서거나 1년 넘게 뒤인 날짜(본문 오타 '2062.11.12' 등)는 건너뛴다."""
+    text = re.sub("[〜∼～]", "~", text or "")
+    lines = [" ".join(l.split()) for l in text.splitlines() if l.strip()]
     for i, line in enumerate(lines):
         if not any(w in line.replace(" ", "") for w in _PERIOD_WORDS):
             continue
         found = _period_end(line) or (_period_end(lines[i + 1]) if i + 1 < len(lines) and not _FULL.search(line) else None)
-        if found:
+        if found and (posted is None or posted <= found <= posted + timedelta(days=366)):
             return found
     return None
 
@@ -250,10 +252,10 @@ class GenericBoardAdapter(SourceAdapter):
         if self.opt.get("detail_deadline"):
             for uid, n in result.items():
                 if n.deadline is None and n.url:
-                    result[uid] = replace(n, deadline=self._detail_deadline(n.url))
+                    result[uid] = replace(n, deadline=self._detail_deadline(n.url, n.posted_at))
         return list(result.values())
 
-    def _detail_deadline(self, url: str) -> date | None:
+    def _detail_deadline(self, url: str, posted: date | None) -> date | None:
         try:
             resp = self.http.get(url)
         except SourceError:
@@ -262,4 +264,4 @@ class GenericBoardAdapter(SourceAdapter):
             resp.encoding = resp.apparent_encoding or "utf-8"
         text = BeautifulSoup(resp.text, "html.parser").get_text("\n")
         # 본문을 HTML 글자 그대로 담아 두는 게시판(중기부)이 있어 한 번 더 풀어 준다
-        return deadline_in_text(BeautifulSoup(text, "html.parser").get_text("\n"))
+        return deadline_in_text(BeautifulSoup(text, "html.parser").get_text("\n"), posted)

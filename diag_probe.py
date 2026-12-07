@@ -1,15 +1,17 @@
 import re, sys
+from datetime import date
 sys.path.insert(0, "src")
-from bs4 import BeautifulSoup
+from rnd_noti.config import load_config
 from rnd_noti.sources.http import HttpClient
-h = HttpClient()
-html = h.get("https://www.msit.go.kr/bbs/list.do?sCode=user&mPid=121&mId=311").text
-open("msit.html", "w").write(html)
-for u in ["https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx=99835&bcIdx=30205&parentSeq=30205",
-          "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx=99835&bcIdx=30257&parentSeq=30257",
-          "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx=99835&bcIdx=30173&parentSeq=30173"]:
-    t = BeautifulSoup(h.get(u).text, "html.parser").get_text("\n")
-    t = BeautifulSoup(t, "html.parser").get_text("\n")
-    print("=====", u)
-    for l in t.splitlines():
-        if re.search(r"기간|마감|~|까지", l) and l.strip(): print("  ", " ".join(l.split())[:200])
+from rnd_noti.sources.registry import create_adapter
+from rnd_noti.sources.custom.msit import parse_list
+cfg = load_config(); src = {s.id: s for s in cfg.sources}
+print("===== nia_notice")
+for n in create_adapter(src["nia_notice"], {}).fetch(date(2026, 11, 1), date(2026, 12, 7)):
+    print(n.posted_at, n.deadline, "|", n.title)
+html = HttpClient().get(src["msit"].url).text
+print("===== msit parse_list", parse_list(html)[:3])
+lines = html.splitlines()
+for i, l in enumerate(lines):
+    if re.search(r"fn_detail\(\d+\)|REG_DT'\+'_[01]'\)\.html\('[^']|td_REG_DT_[01]", l):
+        print(i, l.strip()[:300])
