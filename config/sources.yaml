@@ -92,11 +92,11 @@
   group: 과학기술정보통신부
   category: R&D
   ministry: 과학기술정보통신부
-  enabled: false
+  enabled: true
   type: custom:msit
   url: https://www.msit.go.kr/bbs/list.do?sCode=user&mPid=121&mId=311
   notice_type: 본공고
-  note: "2026-11-09부터 목록 화면 구조 변경으로 수집 실패 → 2026-11-30 수집 대상에서 제외. 과기정통부 R&D 공고는 IRIS 수집분으로 과학기술정보통신부 섹션에 표시됨"
+  note: "2026-11-09 목록 화면 변경으로 한때 수집 실패 → 2026-12-07 수집기 수정 후 다시 수집"
 
 - id: iitp
   name: IITP (현)사업공고
@@ -157,6 +157,28 @@
     link_template: "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx={1}&bcIdx={2}&parentSeq={3}"
     title_remove: ["\\(새 글\\)", "-?첨부파일 있음"]
 
+- id: nia_notice
+  name: NIA 공지사항
+  group: NIA
+  category: 바우처
+  ministry: 과학기술정보통신부
+  enabled: true
+  type: generic_board
+  url: https://www.nia.or.kr/site/nia_kor/ex/bbs/List.do?cbIdx=99835
+  notice_type: 본공고
+  note: "사업 공고(수행기관·참여기업 모집 등)도 올라오는 공지사항. 일반 안내는 사업 분류 '기타'라 메일에 담기지 않음. 마감일은 상세 본문에서 찾음"
+  selectors:
+    row: "li:has(> a[onclick*=doBbsFView])"
+    title: "a@title"
+    link: "a@onclick"
+    date: "span.src em"
+  options:
+    page_param: pageIndex
+    detail_deadline: true
+    link_regex: "doBbsFView\\('(\\d+)','(\\d+)','\\d+','(\\d+)'\\)"
+    link_template: "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx={1}&bcIdx={2}&parentSeq={3}"
+    title_remove: ["\\(새 글\\)", "-?첨부파일 (있음|없음)"]
+
 - id: kisa
   name: KISA 위탁과제 공고
   group: KISA
@@ -189,7 +211,7 @@
     title: "td.kb-td-title a"
     link: "td.kb-td-title a@href"
     date: "td.kb-date"
-  options: {page_param: page, id_params: ["no"]}
+  options: {page_param: page, id_params: ["no"], detail_deadline: true}   # 마감일은 상세 본문 '공고 기간'에서
 
 - id: etri
   name: ETRI 공동연구 공고
@@ -251,12 +273,13 @@
   type: generic_board
   url: https://www.smtech.go.kr/front/ifg/no/notice02_list.do
   notice_type: 본공고
-  note: "목록이 게시일순이 아니어서 5페이지까지 모두 확인"
+  note: "목록이 게시일순이 아니어서 5페이지까지 모두 확인. 미리 등록해 두고 매달 접수를 여는 공고(연구인력 파견 등)는 접수 시작일 기준"
   selectors:
     row: "table.tbl_type01 tbody tr:has(a.board)"
     title: "a.board"
     link: "a.board@href"
     date: "td:nth-of-type(6)"
+    date_open: "td:nth-of-type(5)"
     deadline: "td:nth-of-type(5)"
   options: {method: post, page_param: pageIndex, max_pages: 5, sorted: false, id_params: [ancmId, dtlAncmSn]}
 
@@ -278,6 +301,7 @@
     deadline: "div.tableInfoBox dl:-soup-contains('신청기간') dd"
   options:
     page_param: pageIndex
+    detail_deadline: true    # 신청기간 칸이 비어 있으면 상세 본문에서
     link_regex: "doBbsFView\\('(\\d+)','(\\d+)','\\d+','(\\d+)'\\)"
     link_template: "https://www.mss.go.kr/site/smba/ex/bbs/View.do?cbIdx={1}&bcIdx={2}&parentSeq={3}"
 
