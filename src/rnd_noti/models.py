@@ -37,6 +37,7 @@ class Notice:
     matched: dict[str, list[str]] = field(default_factory=dict)  # {키워드 분류명: [매칭 단어]}
     program: str = ""                     # 사업 분류 (연구개발·실증/구축·기업지원 등, 부처별 메일 전용)
     summary: str = ""                     # AI 요약 (2단계용 예약 필드, 1단계는 항상 빈 값)
+    also_posted: list[str] = field(default_factory=list)  # 같은 공고가 함께 올라온 다른 게시판 (중복 제거 시 채움)
 
     def __post_init__(self) -> None:
         if not self.uid:

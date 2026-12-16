@@ -71,32 +71,44 @@ def drop_expired(notices: list[Notice], today: date) -> list[Notice]:
 
 
 _LEADING_TAG = re.compile(r"^\s*(?:(?:\[[^\]]*\]|\([^)]*\)|【[^】]*】)\s*)+")
+# 제목 끝의 날짜·마감 안내 괄호: "(~'27. 1. 4.(월) 14시까지)", "('26.12.15. 한국프레스센터)"
+_TRAILING_DATE = re.compile(r"\s*\((?:[^()]|\([^()]*\))*[\d~](?:[^()]|\([^()]*\))*\)\s*$")
+MIN_CROSS_KEY = 20      # 이보다 짧은 공고명("2027 정보보호 R&D 공고")은 기관이 다르면 다른 공고로 본다
+
+
+def _merge_key(title: str) -> str:
+    t = _LEADING_TAG.sub("", title or "")
+    while (s := _TRAILING_DATE.sub("", t)) != t:
+        t = s
+    return title_key(t)
 
 
 def dedupe_cross_source(notices: list[Notice], portal_sources: set[str],
                         title_only_tracks: frozenset[str] | set[str] = frozenset()) -> list[Notice]:
-    """F14: 공고명(공백·괄호 제거) + 기관(발주처 그룹) + 마감일이 같으면 하나만 남긴다.
+    """F14: 여러 사이트에 올라온 같은 공고는 하나만 남기고, 나머지 게시판 이름을 also_posted에 적는다.
 
-    - 기관은 출처마다 표기가 달라(IRIS '정보통신기획평가원' vs IITP 게시판) 정규화된 발주처 그룹으로 비교한다.
-    - 한쪽에 마감일이 없으면 공고명+기관만으로 같은 공고로 본다.
-    - 기관 게시판 공고를 통합포털 공고보다 우선한다.
-    - title_only_tracks(입찰)에 속한 공고는 기관을 따지지 않고 공고명만 비교한다. 같은 입찰이
-      나라장터와 기관 자체 게시판("[입찰공고] ○○" 형태)에 함께 올라오기 때문이다.
-      이때는 금액 정보가 있는 쪽(나라장터)을 남긴다.
+    - 같은 공고 = 공고명(앞쪽 [말머리]·끝쪽 날짜 괄호·공백·괄호 제거)이 같고 마감일이 맞는 것
+      (한쪽에 마감일이 없으면 공고명만으로). 기관(게시판)이 달라도 같은 공고로 본다.
+      단, 공고명이 짧으면(MIN_CROSS_KEY 미만) 흔한 제목일 수 있어 같은 기관 안에서만 합친다.
+    - 입찰(title_only_tracks)과 부처별 공고는 서로 다른 메일이라 합치지 않는다.
+    - 남기는 쪽: 기관 게시판 > 통합포털, 금액 있는 쪽(나라장터), 마감일 있는 쪽.
     """
-    ordered = sorted(notices, key=lambda n: (n.source in portal_sources, n.budget_krw is None))
+    ordered = sorted(notices, key=lambda n: (n.source in portal_sources, n.budget_krw is None, n.deadline is None))
     kept: list[Notice] = []
-    index: dict[tuple[str, str], list[Notice]] = {}
+    index: dict[tuple[str, str, str], list[int]] = {}
     for n in ordered:
-        if n.track and n.track in title_only_tracks:
-            key = (title_key(_LEADING_TAG.sub("", n.title)), f"track:{n.track}")
-        else:
-            key = (title_key(n.title), n.agency_group)
-        same = index.setdefault(key, [])
-        if any(k.deadline is None or n.deadline is None or k.deadline == n.deadline for k in same):
+        family = f"track:{n.track}" if n.track and n.track in title_only_tracks else "notice"
+        key = _merge_key(n.title)
+        key3 = (key, family, "" if len(key) >= MIN_CROSS_KEY else n.agency_group)
+        same = index.setdefault(key3, [])
+        hit = next((i for i in same if kept[i].deadline is None or n.deadline is None or kept[i].deadline == n.deadline), None)
+        if hit is None:
+            same.append(len(kept))
+            kept.append(n)
             continue
-        same.append(n)
-        kept.append(n)
+        name = n.source_name or n.source
+        if name != kept[hit].source_name and name not in kept[hit].also_posted:
+            kept[hit] = replace(kept[hit], also_posted=[*kept[hit].also_posted, name])
     return kept
 
 

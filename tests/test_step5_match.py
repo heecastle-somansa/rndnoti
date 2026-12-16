@@ -251,4 +251,29 @@ def test_same_bid_on_g2b_and_agency_board_is_shown_once():
     other = _n("kisa_bid:1", "kisa_bid", "[사전규격공개] 지능형 포렌식센터 스토리지 구매")
     kept = dedupe_cross_source([board, g2b, other], {"iris"}, {"입찰"})
     assert [n.uid for n in kept] == ["g2b:1", "kisa_bid:1"]              # 금액 있는 나라장터 쪽을 남김
-    assert len(dedupe_cross_source([board, g2b], {"iris"})) == 2          # 옵션이 없으면 예전처럼 기관별 비교
+    assert len(dedupe_cross_source([board, g2b], {"iris"})) == 1          # 기관이 달라도 공고명이 같으면 한 번만
+
+
+def test_same_notice_on_several_sites_is_merged_with_where_posted():
+    kisa = N("kisa_notice:3814", "2027년 사이버보안 데이터 확보·공급 지원사업 수행기관 모집 공고(~'27. 1. 4.(월) 14시까지)",
+             source="kisa_notice", source_name="KISA 공지사항", agency_group="KISA", deadline=date(2027, 1, 4))
+    msit = N("msit:3186919", "2027년 사이버보안 데이터 확보·공급 지원사업」 수행기관 모집 공고",
+             source="msit", source_name="과학기술정보통신부 사업공고", agency_group="과학기술정보통신부")
+    iris = N("iris:1", "[과기정통부] 2027년 사이버보안 데이터 확보·공급 지원사업 수행기관 모집 공고",
+             source="iris", source_name="IRIS 통합 사업공고", agency_group="KISA", deadline=date(2027, 1, 4))
+    bid = N("g2b:9", "2027년 사이버보안 데이터 확보·공급 지원사업 수행기관 모집 공고", source="g2b_bid", track="입찰",
+            source_name="나라장터 입찰공고", agency_group="나라장터")
+    kept = dedupe_cross_source([msit, iris, kisa, bid], {"iris"}, {"입찰"})
+    assert [(n.uid, n.also_posted) for n in kept] == [
+        ("kisa_notice:3814", ["과학기술정보통신부 사업공고", "IRIS 통합 사업공고"]),   # 기관 게시판·마감일 있는 쪽을 남김
+        ("g2b:9", []),                                                             # 입찰 메일은 따로
+    ]
+
+
+def test_card_shows_where_else_posted():
+    from rnd_noti.match import Item, KIND_NEW
+    from rnd_noti.report import make_card
+    n = N("kisa_notice:1", "사이버보안 데이터 지원사업 공고", also_posted=["과학기술정보통신부 사업공고", "IRIS 통합 사업공고"])
+    card = make_card(Item(n, KIND_NEW), TODAY)
+    assert card.meta.startswith("(같이 게시: 과학기술정보통신부 사업공고, IRIS 통합 사업공고)")
+    assert card.org == "(같이 게시: 과학기술정보통신부 사업공고, IRIS 통합 사업공고)"

@@ -104,14 +104,15 @@ def make_card(item: Item, today: date) -> Card:
     if item.kind == KIND_REVISION or (n.is_revision and item.kind != KIND_ONGOING):
         badges.append(("정정", "#2f6fdf"))
     amount = format_amount(n.budget_krw)
-    meta = " · ".join(x for x in (n.org, amount, n.contract_info or n.notice_type) if x)
+    org = " ".join(x for x in (n.org, f"(같이 게시: {', '.join(n.also_posted)})" if n.also_posted else "") if x)
+    meta = " · ".join(x for x in (org, amount, n.contract_info or n.notice_type) if x)
     words = [f"{cat}({', '.join(kws)})" if kws else cat for cat, kws in n.matched.items()]
     title = n.title
     if any(b[0] == "정정" for b in badges):     # 배지와 겹치는 제목 앞 [정정] 표기는 뺀다
         title = _LEADING_REVISION.sub("", title) or n.title
     return Card(
         title=title, url=n.url, badges=badges, dday_text=text, dday_color=color, meta=meta,
-        summary=n.summary, keywords=", ".join(words), org=n.org, amount=amount,
+        summary=n.summary, keywords=", ".join(words), org=org, amount=amount,
         sort_key=(days is None, days if days is not None else 0, n.title), program=n.program,
     )
 
