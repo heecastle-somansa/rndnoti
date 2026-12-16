@@ -68,3 +68,37 @@ def test_msit_new_markup():
     $('#td_'+'REG_DT'+'_0').html('Dec 4, 2026');
     </script>"""
     assert parse_list(html) == [("3186919", "2027년 사이버보안 데이터 확보·공급 지원사업」 수행기관 모집 공고", date(2026, 12, 4))]
+
+
+def test_kisa_notice_board():
+    """KISA 공지사항(www.kisa.or.kr/401): 사업 공고·설명회·성과공유회만 부처별 메일 분류에 들고, 마감일은 제목에서."""
+    from rnd_noti.match import classify_program
+    listing = """<table class="tbl_board notice"><tbody>
+    <tr class="notice"><td class="num"><span class="cate">공지</span></td><td class="sbj txtL">
+      <a href="/401/form?postSeq=3814&amp;page=1">2027년 사이버보안 데이터 확보·공급 지원사업 수행기관 모집 공고(~'27. 1. 4.(월) 14시까지)</a></td>
+      <td class="date">2026-12-04</td></tr>
+    <tr><td class="num">1583</td><td class="sbj txtL"><a href="/401/form?postSeq=3815&amp;page=1">2027년 사이버보안 특화 AI 모델 연계 사업설명회 개최('26.12.15. 한국프레스센터)</a></td>
+      <td class="date">2026-12-08</td></tr>
+    <tr><td class="num">1582</td><td class="sbj txtL"><a href="/401/form?postSeq=3813&amp;page=1">2026년 양자내성암호 전환 성과공유회 개최(12.9, 시그니엘 서울)</a></td>
+      <td class="date">2026-12-01</td></tr>
+    <tr><td class="num">1581</td><td class="sbj txtL"><a href="/401/form?postSeq=3812&amp;page=1">불법스팸 방지를 위한 정보통신망법 안내서(제8차 개정본)</a></td>
+      <td class="date">2026-11-30</td></tr></tbody></table>"""
+    http, _ = fake_http(lambda m, u, kw: "<p>본문</p>" if "form?" in u else listing)
+    got = get_adapter_class("generic_board")(LIVE["kisa_notice"], {}, http=http).fetch(date(2026, 11, 30), date(2026, 12, 14))
+    kw = load_config().keywords
+    assert [(n.uid, n.deadline, classify_program(n.title, kw)) for n in got] == [
+        ("kisa_notice:3814", date(2027, 1, 4), "기업 지원사업"),
+        ("kisa_notice:3815", date(2026, 12, 15), "사업설명회·성과공유회"),
+        ("kisa_notice:3813", None, "사업설명회·성과공유회"),
+        ("kisa_notice:3812", None, "기타"),            # 일반 안내 → 메일에 담지 않음
+    ]
+    rnd_mail = next(m for m in load_config().groups.mails if "사업설명회·성과공유회" in m.programs)
+    assert rnd_mail.tracks != ["입찰"]
+
+
+def test_blocked_site_message():
+    import pytest
+    from rnd_noti.sources.base import SourceError
+    http, _ = fake_http(lambda m, u, kw: "<html><title>&#51217;&#44540; &#51228;&#54620; 안내</title></html>")
+    with pytest.raises(SourceError, match="해외 접속"):
+        get_adapter_class("generic_board")(LIVE["kisa"], {}, http=http).fetch(date(2026, 12, 1), date(2026, 12, 14))

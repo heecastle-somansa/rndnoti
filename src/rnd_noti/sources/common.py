@@ -5,7 +5,7 @@ import re
 from datetime import date
 
 _DATE = re.compile(r"(\d{4})[-./년\s]*(\d{1,2})[-./월\s]*(\d{1,2})")
-_DATE_YY = re.compile(r"(?<![\d.])(\d{2})\.(\d{1,2})\.(\d{1,2})(?![\d.])")
+_DATE_YY = re.compile(r"(?<![\d.])'?(\d{2})\.\s*(\d{1,2})\.\s*(\d{1,2})(?![\d.])")   # '26.11.22, '27. 1. 4
 _REVISION_MARK = re.compile(r"[\[\(【<]\s*(정정|재공고|변경|재공모|연장)\s*[\]\)】>]|정정공고|재공고")
 
 
