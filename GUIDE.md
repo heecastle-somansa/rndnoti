@@ -259,6 +259,7 @@ categories:
 - 부처별 메일의 큰 구획(부처 띠)은 `mails > 부처별 > bands`의 순서를 따르고, 여기 없는 부처는 맨 아래 **기타 기관** 구획에 들어갑니다.
 - `keyword_required: false`: 부처별 메일에서 키워드가 없어도 사업 분류만 맞으면 담는 주요 기관입니다. 빼면(기본값 true) 키워드가 맞아야 담습니다.
 - `portal_ministries`: IRIS 공고가 `aliases`에 안 걸릴 때 소관 부처가 여기 적힌 부처면 이 그룹으로 보냅니다. 예) 과기정통부 소속 한국연구재단 공고 → **IRIS 통합공고**.
+- **같은 공고가 여러 사이트에 올라오면 한 번만** 보여줍니다. 공고명(앞쪽 [말머리], 끝쪽 날짜 괄호, 공백·괄호는 무시)이 같고 마감일이 맞으면 같은 공고로 보고, 기관 게시판 쪽을 남기며 나머지 게시판 이름을 `(같이 게시: …)`로 붙입니다. 입찰 메일과 부처별 메일 사이에서는 합치지 않고, 짧은 공고명(20자 미만)은 같은 기관 안에서만 합칩니다.
 - 출처 단위로 섹션을 고정하려면 `sources.yaml`의 `options.display_group`을 씁니다. 기업마당은 `display_group: 기타 기관`이라 공고기관과 관계없이 기타 기관 섹션에 모입니다(중복 판별은 공고기관 기준으로 먼저 합니다).
 - `aliases`: IRIS·기업마당 같은 통합포털 공고는 공고기관명에 이 글자가 들어 있으면 그 그룹으로 옮깁니다. 맞는 그룹이 없으면 "기타 기관"으로 갑니다.
 - `group_by: ministry`로 바꾸면 기관 대신 **소관 부처** 단위로 섹션을 묶습니다.
@@ -327,7 +328,7 @@ categories:
 | 8 | `nipa` | NIPA 사업공고 목록 | 범용 게시판 | 켜짐 |
 | 9 | `gpu` | GPU 활용지원사업 | — | **꺼짐** · 사이트 인증서 설정 오류 |
 | 10 | `nia` | NIA 입찰공고 | 범용 게시판 | 켜짐 |
-| 11 | `kisa` | KISA 위탁과제 공고 (전자계약시스템 cont.kisa.or.kr) | 범용 게시판 (공고기간 시작일 = 게시일) | 켜짐 |
+| 11 | `kisa` | KISA 위탁과제 공고 (전자계약시스템 cont.kisa.or.kr) | 범용 게시판 (공고기간 시작일 = 게시일) | **꺼짐** · 2026-12-14부터 해외 접속 차단. 한국 중계 서버 설정 후 켜기 |
 | 12 | `kisia` | 정보보호산업협회 공고 | 범용 게시판 (마감일은 상세 본문 '공고 기간'에서) | 켜짐 |
 | 13 | `etri` | ETRI 공동연구 공고 | — | **꺼짐** · 접속 시간 초과 |
 | 14 | `keit_rnd` | KEIT R&D 공고 | 범용 게시판 | 켜짐 |
@@ -344,6 +345,7 @@ categories:
 | 25 | `ultari_biz` | 기술보호울타리 사업공고 | 범용 게시판 | 켜짐 · 2026-11-11 추가 |
 | 26 | `seoul_rnd` | 서울형 R&D 사업공고 | 범용 게시판 | 켜짐 · 2026-11-11 추가 |
 | 27 | `nia_notice` | NIA 공지사항 (사업 공고 포함) | 범용 게시판 (마감일은 상세 본문에서) | 켜짐 · 2026-12-07 추가 |
+| 28 | `kisa_notice` | KISA 공지사항 (사업 공고·사업설명회·성과공유회) | 범용 게시판 (마감일은 제목·상세 본문에서) | 켜짐 · 2026-12-16 추가 |
 
 각 출처의 공고 카테고리(R&D · 입찰 · 바우처)는 [`config/sources.yaml`](config/sources.yaml)의 `category`에 적혀 있고, 출처 점검 결과표에도 함께 나옵니다.
 
@@ -355,6 +357,37 @@ categories:
 - **대체할 곳이 없는 곳**(SBA·ETRI·GPU추진단): 수집 대상에서 제외합니다(2026-11-30 결정). 필요하면 `manual_check: true`를 적어 주간 메일 아래쪽 **직접 확인할 출처**에 링크로 실을 수 있습니다.
 
 ---
+
+### 한국 중계 서버 (해외 접속을 막는 사이트용)
+
+KISA 전자계약시스템(cont.kisa.or.kr)은 2026-12-14부터 해외 접속을 막습니다. GitHub 서버는 해외에 있어서, 오라클 클라우드의 **평생 무료 서버(한국 리전)** 를 하나 만들어 이 사이트만 그 서버를 거쳐 읽습니다. 나머지 수집은 그대로 GitHub에서 합니다. 실행할 때마다 GitHub가 서버를 켜고(꺼져 있으면) SSH 터널로만 연결하므로, 서버에 따로 설치할 프로그램은 없습니다.
+
+**비용이 생기지 않게 지킬 것**
+- 가입 후 **'Upgrade to Pay As You Go(유료 전환)'를 누르지 않습니다.** 무료(Free Tier) 계정은 직접 유료로 바꾸지 않는 한 청구되지 않고, 30일 체험 크레딧이 끝나도 무료 자원은 계속 쓸 수 있습니다. 오라클이 "한가한 서버를 회수한다"며 유료 전환을 권하는 메일을 보내도 무시하면 됩니다(회수돼도 서버가 멈출 뿐이고, R&D Noti가 실행 때마다 다시 켭니다).
+- 서버는 **'Always Free-eligible'** 표시가 있는 `VM.Standard.E2.1.Micro` 하나만 만듭니다.
+
+**설정 순서 (약 20분, 처음 한 번)**
+1. **가입**: https://www.oracle.com/kr/cloud/free/ 에서 가입. **홈 리전(Home Region)을 `South Korea Central (Seoul)` 또는 `South Korea North (Chuncheon)`** 으로 고릅니다(가입 후 바꿀 수 없음). 본인 확인용 카드 등록 시 소액이 승인됐다가 취소될 수 있습니다.
+2. **서버 만들기**: 메뉴 ☰ → Compute → Instances → **Create instance**
+   - Image: 기본값(Oracle Linux) 그대로 / Shape: **VM.Standard.E2.1.Micro** (Always Free-eligible)
+   - Networking: 기본값(새 VCN 생성), **Assign a public IPv4 address** 켜기
+   - Add SSH keys: **Generate a key pair for me** → **Save private key** 로 파일 저장
+   - Create → 만들어진 서버 화면의 **OCID**(`ocid1.instance...`) 복사
+3. **API 키 만들기**(GitHub가 서버를 켤 때 사용): 오른쪽 위 프로필 → My profile → **API keys** → Add API key → **Generate API key pair** → **Download private key** → Add → 나오는 **Configuration file preview** 내용을 복사
+4. **GitHub Secrets 등록**(Settings → Secrets and variables → Actions → New repository secret)
+
+   | 이름 | 넣을 값 |
+   | --- | --- |
+   | `KR_SERVER_ID` | 2번의 서버 OCID |
+   | `KR_SSH_KEY` | 2번에서 저장한 SSH private key 파일 내용 전체 (메모장으로 열어 복사) |
+   | `OCI_CONFIG` | 3번의 Configuration file preview 내용 전체 |
+   | `OCI_API_KEY` | 3번에서 내려받은 API private key 파일 내용 전체 |
+
+   서버 이미지를 Ubuntu로 바꿨다면 `KR_SSH_USER` = `ubuntu` 도 추가합니다(기본 Oracle Linux는 필요 없음).
+5. `config/sources.yaml`의 `kisa` 출처를 `enabled: true`로 바꿉니다.
+6. Actions에서 **테스트** 실행 → 로그의 `Korea relay` 단계에 "한국 중계 서버 연결 완료"가 나오고, 메일에 KISA 전자계약시스템 공고가 들어오면 끝입니다.
+
+설정을 지우면(`KR_SERVER_ID` 삭제) 그 단계는 건너뛰고 KISA 전자계약시스템만 실패로 알립니다.
 
 ## 5. 메일 받는 분께 안내할 것
 

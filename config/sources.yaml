@@ -184,18 +184,36 @@
   group: KISA
   category: 바우처
   ministry: 과학기술정보통신부
-  enabled: true
+  enabled: false   # 해외 접속 차단 → 한국 중계 서버를 설정하면 true로 (GUIDE '한국 중계 서버')
   type: generic_board
   url: https://cont.kisa.or.kr/advertise/list
   notice_type: 본공고
-  note: "KISA 전자계약시스템 사업공고(위탁과제·지원사업). 2026-11-30 공지사항 게시판에서 변경. 게시일 대신 공고기간 시작일 기준"
+  note: "KISA 전자계약시스템 사업공고(위탁과제·지원사업). 게시일 대신 공고기간 시작일 기준. 2026-12-14부터 해외 접속을 막아 한국 중계 서버를 거쳐 수집"
   selectors:
     row: "table.board tbody tr"
     title: "td.ellipsis a"
     link: "td.ellipsis a@href"
     date: "td.date"          # '26.11.22 ~ 26.12.14 14:00' → 시작일을 게시일로
     deadline: "td.date"      # → 끝 날짜를 마감일로
-  options: {page_param: page, id_params: [seq], max_pages: 3, sorted: false}
+  options: {page_param: page, id_params: [seq], max_pages: 3, sorted: false, proxy: kr}
+
+- id: kisa_notice
+  name: KISA 공지사항
+  group: KISA
+  category: 바우처
+  ministry: 과학기술정보통신부
+  enabled: true
+  type: generic_board
+  url: https://www.kisa.or.kr/401
+  notice_type: 본공고
+  note: "사업 공고·사업설명회·성과공유회가 올라오는 KISA 공지사항. 일반 안내는 사업 분류 '기타'라 메일에 담기지 않음. 마감일은 제목 '(~'27. 1. 4.)' 또는 상세 본문에서"
+  selectors:
+    row: "table.tbl_board tbody tr"
+    title: "td.sbj a"
+    link: "td.sbj a@href"
+    date: "td.date"
+    deadline: "td.sbj a"
+  options: {page_param: page, id_params: [postSeq], detail_deadline: true, sorted: false}   # 상단 고정 공지가 섞여 날짜순이 아님
 
 - id: kisia
   name: 정보보호산업협회 공고

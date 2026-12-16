@@ -18,7 +18,7 @@ class FakeSession:
     """호출 기록을 남기고 responder(method, url, kwargs)가 돌려준 응답을 준다."""
 
     def __init__(self, responder):
-        self.responder, self.calls, self.headers = responder, [], {}
+        self.responder, self.calls, self.headers, self.proxies = responder, [], {}, {}
 
     def _call(self, method, url, **kw):
         self.calls.append((method, url, kw))

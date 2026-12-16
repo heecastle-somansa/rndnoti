@@ -24,12 +24,14 @@ options
   id_params     : 상세 주소에서 공고 ID로 쓸 파라미터 이름 목록 (link_regex가 없을 때)
   title_remove  : 공고명에서 지울 글자 (정규식 목록). 예) ["\\(새 글\\)", "첨부파일 있음"]
   encoding      : 글자가 깨질 때만 지정 (예: euc-kr)
+  proxy         : kr 이면 한국 중계 서버(환경 변수 KR_PROXY)를 거쳐 접속한다. 해외 접속을 막는 사이트용
   detail_deadline: true면 목록에 마감일이 없는 공고는 상세 화면 본문(접수기간·신청기간·공고기간·마감)에서 찾는다
 """
 from __future__ import annotations
 
 import re
 from dataclasses import replace
+from html import unescape
 from datetime import date, timedelta
 from typing import Any, Mapping
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
@@ -53,7 +55,7 @@ _VOLATILE_PARAMS = {
 }
 _JSESSION = re.compile(r";jsessionid=[^?#]*", re.I)
 _GENERIC_ORGS = {"-", "기초자치단체", "광역자치단체", "지자체", "해당없음"}
-_DATE_ANY = re.compile(r"20\d{2}\s*[-./년]\s*\d{1,2}\s*[-./월]\s*\d{1,2}|(?<![\d.])\d{2}\.\d{1,2}\.\d{1,2}(?![\d.])")
+_DATE_ANY = re.compile(r"20\d{2}\s*[-./년]\s*\d{1,2}\s*[-./월]\s*\d{1,2}|(?<![\d.])\d{2}\.\d{1,2}\.\d{1,2}(?![\d.])|'\d{2}\.\s*\d{1,2}\.\s*\d{1,2}")
 
 
 def _split_spec(spec: str) -> tuple[str, str | None]:
@@ -147,6 +149,15 @@ class GenericBoardAdapter(SourceAdapter):
         self.http = http or HttpClient()
         self.opt: dict[str, Any] = dict(cfg.options)
 
+    def _use_proxy(self) -> None:
+        if self.opt.get("proxy") != "kr":
+            return
+        proxy = self.secrets.get("KR_PROXY", "")
+        if not proxy:
+            raise SourceError("해외 접속을 막는 사이트라 한국 중계 서버가 필요한데, 중계 서버가 준비되지 않았습니다"
+                              "(KR_SERVER_ID 등 설정 또는 중계 서버 시작 단계 확인)")
+        self.http.session.proxies.update({"http": proxy, "https": proxy})
+
     # ----- 페이지 가져오기 -----
     def _page_html(self, page: int | None) -> str:
         url, params, form = self.cfg.url, None, dict(self.opt.get("form") or {})
@@ -227,6 +238,7 @@ class GenericBoardAdapter(SourceAdapter):
 
     # ----- 전체 흐름 -----
     def fetch(self, since: date, until: date) -> list[Notice]:
+        self._use_proxy()
         if not self.cfg.url:
             raise SourceError("sources.yaml에 url이 비어 있습니다")
         for key in ("row", "title", "link"):
@@ -239,8 +251,11 @@ class GenericBoardAdapter(SourceAdapter):
 
         result: dict[str, Notice] = {}
         for i in range(max_pages):
-            rows = self.parse_rows(self._page_html(start + i if has_paging else None), until)
+            html = self._page_html(start + i if has_paging else None)
+            rows = self.parse_rows(html, until)
             if i == 0 and not rows:
+                if "접근 제한" in unescape(html):        # 안내 화면 글자가 &#51217; 꼴로 들어 있음
+                    raise SourceError("사이트가 해외 접속을 막아 GitHub 서버에서 열 수 없습니다(접근 제한 안내 화면)")
                 raise SourceError("목록에서 공고를 찾지 못했습니다(화면 구조 변경 또는 접속 차단 가능성)")
             in_range = [n for n in rows if n.posted_at is None or since <= n.posted_at <= until]
             for n in in_range:
