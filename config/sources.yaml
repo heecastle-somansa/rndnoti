@@ -188,14 +188,14 @@
   type: generic_board
   url: https://cont.kisa.or.kr/advertise/list
   notice_type: 본공고
-  note: "KISA 전자계약시스템 사업공고(위탁과제·지원사업). 게시일 대신 공고기간 시작일 기준. 2026-12-14부터 해외 접속 차단으로 GitHub 서버에서 수집 불가"
+  note: "KISA 전자계약시스템 사업공고(위탁과제·지원사업). 게시일 대신 공고기간 시작일 기준. 2026-12-14부터 해외 접속을 막아 한국 중계 서버를 거쳐 수집"
   selectors:
     row: "table.board tbody tr"
     title: "td.ellipsis a"
     link: "td.ellipsis a@href"
     date: "td.date"          # '26.11.22 ~ 26.12.14 14:00' → 시작일을 게시일로
     deadline: "td.date"      # → 끝 날짜를 마감일로
-  options: {page_param: page, id_params: [seq], max_pages: 3, sorted: false}
+  options: {page_param: page, id_params: [seq], max_pages: 3, sorted: false, proxy: kr}
 
 - id: kisa_notice
   name: KISA 공지사항

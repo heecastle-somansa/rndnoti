@@ -58,6 +58,38 @@ jobs:
         # 운영 설정(config/) 검사는 다음 Run 단계가 직접 하고, 틀리면 원인을 운영자 메일로 알립니다
         run: python -m pytest -q -m "not liveconfig"
 
+      - name: Korea relay
+        # 해외 접속을 막는 사이트(KISA 전자계약시스템)용: 오라클 무료 서버(한국)를 켜고 SSH 터널을 연다.
+        # 설정이 없거나 실패해도 나머지 수집은 그대로 진행하고, 그 사이트만 실패로 알린다
+        continue-on-error: true
+        env:
+          KR_SERVER_ID: ${{ secrets.KR_SERVER_ID }}
+          KR_SSH_KEY: ${{ secrets.KR_SSH_KEY }}
+          KR_SSH_USER: ${{ secrets.KR_SSH_USER }}
+          OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+          OCI_API_KEY: ${{ secrets.OCI_API_KEY }}
+        run: |
+          if [ -z "$KR_SERVER_ID" ]; then echo "한국 중계 서버 설정 없음 - 건너뜀"; exit 0; fi
+          pip install -q oci-cli
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_API_KEY" > ~/.oci/key.pem
+          printf '%s\n' "$OCI_CONFIG" | grep -v '^key_file' > ~/.oci/config
+          echo "key_file=$HOME/.oci/key.pem" >> ~/.oci/config
+          chmod 600 ~/.oci/key.pem ~/.oci/config
+          # 오라클은 한가한 무료 서버를 멈춰 두기도 하므로, 쓸 때마다 켠다(이미 켜져 있으면 그대로)
+          oci compute instance action --action START --instance-id "$KR_SERVER_ID" \
+            --wait-for-state RUNNING --max-wait-seconds 600 > /dev/null
+          ip=$(oci compute instance list-vnics --instance-id "$KR_SERVER_ID" --query 'data[0]."public-ip"' --raw-output)
+          echo "::add-mask::$ip"
+          printf '%s\n' "$KR_SSH_KEY" > ~/kr_key && chmod 600 ~/kr_key
+          for i in $(seq 1 12); do      # 막 켜진 서버는 SSH가 열리기까지 1~2분 걸린다
+            ssh -f -N -D 1080 -i ~/kr_key -o StrictHostKeyChecking=no -o ExitOnForwardFailure=yes \
+              -o ConnectTimeout=10 -o ServerAliveInterval=30 "${KR_SSH_USER:-opc}@$ip" && break
+            sleep 10
+          done
+          curl -s -o /dev/null --max-time 20 -x socks5h://127.0.0.1:1080 https://cont.kisa.or.kr/ \
+            && echo "KR_PROXY=socks5h://127.0.0.1:1080" >> "$GITHUB_ENV" && echo "한국 중계 서버 연결 완료"
+
       - name: Run
         env:
           # 버튼 이름 → 프로그램 모드: 테스트=test, 수동실행=send, 정기실행=normal (예약 실행은 항상 normal)

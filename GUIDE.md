@@ -358,6 +358,36 @@ categories:
 
 ---
 
+### 한국 중계 서버 (해외 접속을 막는 사이트용)
+
+KISA 전자계약시스템(cont.kisa.or.kr)은 2026-12-14부터 해외 접속을 막습니다. GitHub 서버는 해외에 있어서, 오라클 클라우드의 **평생 무료 서버(한국 리전)** 를 하나 만들어 이 사이트만 그 서버를 거쳐 읽습니다. 나머지 수집은 그대로 GitHub에서 합니다. 실행할 때마다 GitHub가 서버를 켜고(꺼져 있으면) SSH 터널로만 연결하므로, 서버에 따로 설치할 프로그램은 없습니다.
+
+**비용이 생기지 않게 지킬 것**
+- 가입 후 **'Upgrade to Pay As You Go(유료 전환)'를 누르지 않습니다.** 무료(Free Tier) 계정은 직접 유료로 바꾸지 않는 한 청구되지 않고, 30일 체험 크레딧이 끝나도 무료 자원은 계속 쓸 수 있습니다. 오라클이 "한가한 서버를 회수한다"며 유료 전환을 권하는 메일을 보내도 무시하면 됩니다(회수돼도 서버가 멈출 뿐이고, R&D Noti가 실행 때마다 다시 켭니다).
+- 서버는 **'Always Free-eligible'** 표시가 있는 `VM.Standard.E2.1.Micro` 하나만 만듭니다.
+
+**설정 순서 (약 20분, 처음 한 번)**
+1. **가입**: https://www.oracle.com/kr/cloud/free/ 에서 가입. **홈 리전(Home Region)을 `South Korea Central (Seoul)` 또는 `South Korea North (Chuncheon)`** 으로 고릅니다(가입 후 바꿀 수 없음). 본인 확인용 카드 등록 시 소액이 승인됐다가 취소될 수 있습니다.
+2. **서버 만들기**: 메뉴 ☰ → Compute → Instances → **Create instance**
+   - Image: 기본값(Oracle Linux) 그대로 / Shape: **VM.Standard.E2.1.Micro** (Always Free-eligible)
+   - Networking: 기본값(새 VCN 생성), **Assign a public IPv4 address** 켜기
+   - Add SSH keys: **Generate a key pair for me** → **Save private key** 로 파일 저장
+   - Create → 만들어진 서버 화면의 **OCID**(`ocid1.instance...`) 복사
+3. **API 키 만들기**(GitHub가 서버를 켤 때 사용): 오른쪽 위 프로필 → My profile → **API keys** → Add API key → **Generate API key pair** → **Download private key** → Add → 나오는 **Configuration file preview** 내용을 복사
+4. **GitHub Secrets 등록**(Settings → Secrets and variables → Actions → New repository secret)
+
+   | 이름 | 넣을 값 |
+   | --- | --- |
+   | `KR_SERVER_ID` | 2번의 서버 OCID |
+   | `KR_SSH_KEY` | 2번에서 저장한 SSH private key 파일 내용 전체 (메모장으로 열어 복사) |
+   | `OCI_CONFIG` | 3번의 Configuration file preview 내용 전체 |
+   | `OCI_API_KEY` | 3번에서 내려받은 API private key 파일 내용 전체 |
+
+   서버 이미지를 Ubuntu로 바꿨다면 `KR_SSH_USER` = `ubuntu` 도 추가합니다(기본 Oracle Linux는 필요 없음).
+5. Actions에서 **테스트** 실행 → 로그의 `Korea relay` 단계에 "한국 중계 서버 연결 완료"가 나오고, 메일에 KISA 전자계약시스템 공고가 들어오면 끝입니다.
+
+설정을 지우면(`KR_SERVER_ID` 삭제) 그 단계는 건너뛰고 KISA 전자계약시스템만 실패로 알립니다.
+
 ## 5. 메일 받는 분께 안내할 것
 
 처음 발송한 뒤, 받는 분께 아래 내용을 전해 주세요. 회사 메일에서는 처음 오는 Gmail 발송 메일을 스팸으로 분류할 수 있습니다.

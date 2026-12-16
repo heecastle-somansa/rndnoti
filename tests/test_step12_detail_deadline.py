@@ -102,3 +102,16 @@ def test_blocked_site_message():
     http, _ = fake_http(lambda m, u, kw: "<html><title>&#51217;&#44540; &#51228;&#54620; 안내</title></html>")
     with pytest.raises(SourceError, match="해외 접속"):
         get_adapter_class("generic_board")(LIVE["kisa"], {}, http=http).fetch(date(2026, 12, 1), date(2026, 12, 14))
+
+
+def test_kisa_contract_goes_through_korea_relay():
+    import pytest
+    from rnd_noti.sources.base import SourceError
+    listing = '<table class="board"><tbody><tr><td class="ellipsis"><a href="/advertise/view?seq=7">위탁과제 공고</a></td><td class="date">26.12.10 ~ 26.12.24 14:00</td></tr></tbody></table>'
+    cls = get_adapter_class("generic_board")
+    with pytest.raises(SourceError, match="한국 중계 서버"):                  # 중계 서버가 없으면 이유를 알려 줌
+        cls(LIVE["kisa"], {}, http=fake_http(lambda m, u, kw: listing)[0]).fetch(date(2026, 12, 1), date(2026, 12, 14))
+    http, _ = fake_http(lambda m, u, kw: listing)
+    got = cls(LIVE["kisa"], {"KR_PROXY": "socks5h://127.0.0.1:1080"}, http=http).fetch(date(2026, 12, 1), date(2026, 12, 14))
+    assert http.session.proxies["https"] == "socks5h://127.0.0.1:1080"
+    assert [(n.uid, n.deadline) for n in got] == [("kisa:7", date(2026, 12, 24))]
