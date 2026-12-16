@@ -1,12 +1,16 @@
-import sys
+import sys, re
 sys.path.insert(0, "src")
 from bs4 import BeautifulSoup
+from html import unescape
+from rnd_noti.config import load_config
 from rnd_noti.sources.http import HttpClient
+src = {s.id: s for s in load_config().sources}
 h = HttpClient()
-for u in ["https://www.kisa.or.kr/408", "https://www.kisa.or.kr/408?page=2"]:
-    r = h.get(u); s = BeautifulSoup(r.text, "html.parser")
-    print("=====", u, r.status_code, [(t.get("class"), len(t.select("tr"))) for t in s.select("table")], flush=True)
-    for tr in s.select("table tr")[:14]:
-        print("  ", " | ".join(" ".join(td.get_text().split())[:90] for td in tr.select("td,th")), "|", (tr.select_one("a[href]") or {}).get("href", ""))
-    if not s.select("table"):
-        for a in s.select("a[href*='408']")[:20]: print("  A", a.get("href"), " ".join(a.get_text().split())[:80])
+for sid in ["keit_rnd", "keit_demand"]:
+    s = src[sid]
+    r = h.get(s.url, params={"pageIndex": 1})
+    t = r.text
+    print("=====", sid, r.status_code, len(t), r.url, "blocked" if "접근 제한" in unescape(t) or "차단" in unescape(t) else "", flush=True)
+    soup = BeautifulSoup(t, "html.parser")
+    print("rows", len(soup.select(s.selectors["row"])), "title", soup.title.get_text(strip=True) if soup.title else None)
+    i = t.find("table_box"); print(t[i-300:i+1500] if i >= 0 else re.sub(r"\s+", " ", unescape(re.sub(r"<script.*?</script>|<style.*?</style>|<[^>]+>", " ", t, flags=re.S)))[:1500])
