@@ -184,7 +184,7 @@
   group: KISA
   category: 바우처
   ministry: 과학기술정보통신부
-  enabled: true
+  enabled: false   # 해외 접속 차단 → 한국 중계 서버를 설정하면 true로 (GUIDE '한국 중계 서버')
   type: generic_board
   url: https://cont.kisa.or.kr/advertise/list
   notice_type: 본공고
