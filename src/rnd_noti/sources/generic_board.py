@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from html import unescape
 from datetime import date, timedelta
 from typing import Any, Mapping
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
@@ -242,7 +243,7 @@ class GenericBoardAdapter(SourceAdapter):
             html = self._page_html(start + i if has_paging else None)
             rows = self.parse_rows(html, until)
             if i == 0 and not rows:
-                if "접근 제한" in html or "접근제한" in html:
+                if "접근 제한" in unescape(html):        # 안내 화면 글자가 &#51217; 꼴로 들어 있음
                     raise SourceError("사이트가 해외 접속을 막아 GitHub 서버에서 열 수 없습니다(접근 제한 안내 화면)")
                 raise SourceError("목록에서 공고를 찾지 못했습니다(화면 구조 변경 또는 접속 차단 가능성)")
             in_range = [n for n in rows if n.posted_at is None or since <= n.posted_at <= until]

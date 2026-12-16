@@ -99,6 +99,6 @@ def test_kisa_notice_board():
 def test_blocked_site_message():
     import pytest
     from rnd_noti.sources.base import SourceError
-    http, _ = fake_http(lambda m, u, kw: "<html><title>접근 제한 안내</title></html>")
+    http, _ = fake_http(lambda m, u, kw: "<html><title>&#51217;&#44540; &#51228;&#54620; 안내</title></html>")
     with pytest.raises(SourceError, match="해외 접속"):
         get_adapter_class("generic_board")(LIVE["kisa"], {}, http=http).fetch(date(2026, 12, 1), date(2026, 12, 14))
