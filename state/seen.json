@@ -5512,16 +5512,16 @@
    "ministry": "나라장터",
    "notice_type": "본공고",
    "org": "국민건강보험공단 본부 서울요양원",
-   "posted_at": "2026-12-16",
+   "posted_at": "2026-12-17",
    "program": "",
-   "revision_no": 1,
+   "revision_no": 2,
    "source": "g2b_bid",
    "source_name": "나라장터 입찰공고",
    "summary": "",
    "title": "서울요양원 AI 스마트 사회복지시설 실증사업 CCTV 망분리 솔루션 구축",
    "track": "입찰",
    "uid": "g2b:R26BK01905014",
-   "url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01905014&bidPbancOrd=001"
+   "url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01905014&bidPbancOrd=002"
   }
  },
  "g2b:R26BK01905096": {
@@ -5672,6 +5672,81 @@
    "track": "입찰",
    "uid": "g2b:R26BK01907277",
    "url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01907277&bidPbancOrd=000"
+  }
+ },
+ "g2b:R26BK01908060": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "나라장터",
+   "also_posted": [],
+   "budget_krw": 191929400,
+   "contract_info": "제한경쟁",
+   "deadline": "2027-01-05",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "나라장터",
+   "notice_type": "본공고",
+   "org": "개인정보보호위원회",
+   "posted_at": "2026-12-17",
+   "program": "",
+   "revision_no": 0,
+   "source": "g2b_bid",
+   "source_name": "나라장터 입찰공고",
+   "summary": "",
+   "title": "개인정보보호위원회 정보보호 강화",
+   "track": "입찰",
+   "uid": "g2b:R26BK01908060",
+   "url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01908060&bidPbancOrd=000"
+  }
+ },
+ "g2b:R26BK01910720": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "나라장터",
+   "also_posted": [],
+   "budget_krw": 5000000000,
+   "contract_info": "수의계약",
+   "deadline": "2026-12-21",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "나라장터",
+   "notice_type": "본공고",
+   "org": "각 수요기관",
+   "posted_at": "2026-12-18",
+   "program": "",
+   "revision_no": 0,
+   "source": "g2b_bid",
+   "source_name": "나라장터 입찰공고",
+   "summary": "",
+   "title": "디지털서비스_성산씨엔에스_성산씨엔에스 NHN Cloud 공공기관용(IaaS)",
+   "track": "입찰",
+   "uid": "g2b:R26BK01910720",
+   "url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01910720&bidPbancOrd=000"
+  }
+ },
+ "g2b:R26BK01911480": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "나라장터",
+   "also_posted": [],
+   "budget_krw": 24750000,
+   "contract_info": "지명경쟁",
+   "deadline": null,
+   "is_revision": true,
+   "matched": {},
+   "ministry": "나라장터",
+   "notice_type": "본공고",
+   "org": "중소기업은행",
+   "posted_at": "2026-12-17",
+   "program": "",
+   "revision_no": 0,
+   "source": "g2b_bid",
+   "source_name": "나라장터 입찰공고",
+   "summary": "",
+   "title": "2027년 개인정보보호 손해배상책임보험 가입",
+   "track": "입찰",
+   "uid": "g2b:R26BK01911480",
+   "url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01911480&bidPbancOrd=000"
   }
  },
  "g2b_pre:R26BD00297732": {
@@ -7174,6 +7249,131 @@
    "url": "https://www.g2b.go.kr/"
   }
  },
+ "g2b_pre:R26BD00317023": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "나라장터",
+   "also_posted": [],
+   "budget_krw": 151450000,
+   "contract_info": "",
+   "deadline": "2026-12-22",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "나라장터",
+   "notice_type": "사전규격/수요조사",
+   "org": "국가평생교육진흥원",
+   "posted_at": "2026-12-17",
+   "program": "",
+   "revision_no": 0,
+   "source": "g2b_prespec",
+   "source_name": "나라장터 사전규격",
+   "summary": "",
+   "title": "온라인 지식학습 플랫폼(K-MOOC) 보안 강화",
+   "track": "입찰",
+   "uid": "g2b_pre:R26BD00317023",
+   "url": "https://www.g2b.go.kr/"
+  }
+ },
+ "g2b_pre:R26BD00317040": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "나라장터",
+   "also_posted": [],
+   "budget_krw": 82475419,
+   "contract_info": "",
+   "deadline": "2026-12-22",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "나라장터",
+   "notice_type": "사전규격/수요조사",
+   "org": "하남도시공사",
+   "posted_at": "2026-12-17",
+   "program": "",
+   "revision_no": 0,
+   "source": "g2b_prespec",
+   "source_name": "나라장터 사전규격",
+   "summary": "",
+   "title": "2027년 하남도시공사 정보보호 및 개인정보보호 관리체계 인증(ISMS-P) 사후(2차)심사 컨설팅 용역",
+   "track": "입찰",
+   "uid": "g2b_pre:R26BD00317040",
+   "url": "https://www.g2b.go.kr/"
+  }
+ },
+ "g2b_pre:R26BD00317081": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "나라장터",
+   "also_posted": [],
+   "budget_krw": 100000000,
+   "contract_info": "",
+   "deadline": "2026-12-22",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "나라장터",
+   "notice_type": "사전규격/수요조사",
+   "org": "게임물관리위원회",
+   "posted_at": "2026-12-17",
+   "program": "",
+   "revision_no": 0,
+   "source": "g2b_prespec",
+   "source_name": "나라장터 사전규격",
+   "summary": "",
+   "title": "불법‧유해 콘텐츠 차단 자동화 시스템 고도화 사업관리(PMO) 용역",
+   "track": "입찰",
+   "uid": "g2b_pre:R26BD00317081",
+   "url": "https://www.g2b.go.kr/"
+  }
+ },
+ "g2b_pre:R26BD00317599": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "나라장터",
+   "also_posted": [],
+   "budget_krw": 130000000,
+   "contract_info": "",
+   "deadline": "2026-12-23",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "나라장터",
+   "notice_type": "사전규격/수요조사",
+   "org": "원광디지털대학교",
+   "posted_at": "2026-12-18",
+   "program": "",
+   "revision_no": 0,
+   "source": "g2b_prespec",
+   "source_name": "나라장터 사전규격",
+   "summary": "",
+   "title": "개인정보 접속기록관리 솔류션",
+   "track": "입찰",
+   "uid": "g2b_pre:R26BD00317599",
+   "url": "https://www.g2b.go.kr/"
+  }
+ },
+ "g2b_pre:R26BD00317857": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "나라장터",
+   "also_posted": [],
+   "budget_krw": 705630000,
+   "contract_info": "",
+   "deadline": "2026-12-23",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "나라장터",
+   "notice_type": "사전규격/수요조사",
+   "org": "한국인터넷진흥원",
+   "posted_at": "2026-12-18",
+   "program": "",
+   "revision_no": 0,
+   "source": "g2b_prespec",
+   "source_name": "나라장터 사전규격",
+   "summary": "",
+   "title": "27년도 개인정보관리 전문기관 지정심사 및 사후관리 제도 운영",
+   "track": "입찰",
+   "uid": "g2b_pre:R26BD00317857",
+   "url": "https://www.g2b.go.kr/"
+  }
+ },
  "iris:023737": {
   "first_sent": "2026-12-16",
   "notice": {
@@ -7274,6 +7474,31 @@
    "url": "https://www.iris.go.kr/contents/retrieveBsnsAncmView.do?ancmId=025237&ancmPrg=ancmIng"
   }
  },
+ "iris:025257": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "IRIS 통합공고",
+   "also_posted": [],
+   "budget_krw": null,
+   "contract_info": "품목지정공모",
+   "deadline": "2027-01-20",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "다부처",
+   "notice_type": "본공고",
+   "org": "범부처재생의료기술개발사업단",
+   "posted_at": "2026-12-21",
+   "program": "R&D 과제",
+   "revision_no": 0,
+   "source": "iris",
+   "source_name": "IRIS 통합 사업공고",
+   "summary": "",
+   "title": "2027년도 범부처재생의료기술개발사업 신규지원 대상과제 공고",
+   "track": "R&D",
+   "uid": "iris:025257",
+   "url": "https://www.iris.go.kr/contents/retrieveBsnsAncmView.do?ancmId=025257&ancmPrg=ancmPre"
+  }
+ },
  "keit_rnd:I25217-2026": {
   "first_sent": "2026-12-14",
   "notice": {
@@ -7297,6 +7522,81 @@
    "track": "R&D",
    "uid": "keit_rnd:I25217-2026",
    "url": "https://srome.keit.re.kr/srome/biz/perform/opnnPrpsl/retrieveTaskAnncmInfoView.do?prgmId=XPG201040000&ancmId=I25217&bsnsYy=2026"
+  }
+ },
+ "kisa_notice:3818": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "KISA",
+   "also_posted": [],
+   "budget_krw": null,
+   "contract_info": "",
+   "deadline": "2026-12-28",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "과학기술정보통신부",
+   "notice_type": "본공고",
+   "org": "KISA",
+   "posted_at": "2026-12-18",
+   "program": "기업 지원사업",
+   "revision_no": 0,
+   "source": "kisa_notice",
+   "source_name": "KISA 공지사항",
+   "summary": "",
+   "title": "한국인터넷진흥원 원장 모집 공고",
+   "track": "바우처",
+   "uid": "kisa_notice:3818",
+   "url": "https://www.kisa.or.kr/401/form?postSeq=3818&page=1"
+  }
+ },
+ "kisa_notice:3819": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "KISA",
+   "also_posted": [],
+   "budget_krw": null,
+   "contract_info": "",
+   "deadline": "2026-12-28",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "과학기술정보통신부",
+   "notice_type": "본공고",
+   "org": "KISA",
+   "posted_at": "2026-12-18",
+   "program": "기업 지원사업",
+   "revision_no": 0,
+   "source": "kisa_notice",
+   "source_name": "KISA 공지사항",
+   "summary": "",
+   "title": "한국인터넷진흥원 비상임이사 모집 공고",
+   "track": "바우처",
+   "uid": "kisa_notice:3819",
+   "url": "https://www.kisa.or.kr/401/form?postSeq=3819&page=1"
+  }
+ },
+ "kisa_notice:3820": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "KISA",
+   "also_posted": [],
+   "budget_krw": null,
+   "contract_info": "",
+   "deadline": "2026-12-28",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "과학기술정보통신부",
+   "notice_type": "본공고",
+   "org": "KISA",
+   "posted_at": "2026-12-18",
+   "program": "기업 지원사업",
+   "revision_no": 0,
+   "source": "kisa_notice",
+   "source_name": "KISA 공지사항",
+   "summary": "",
+   "title": "한국인터넷진흥원 비상임감사 모집 공고",
+   "track": "바우처",
+   "uid": "kisa_notice:3820",
+   "url": "https://www.kisa.or.kr/401/form?postSeq=3820&page=1"
   }
  },
  "mss:310-1072991-1072991": {
@@ -7399,6 +7699,58 @@
    "url": "https://www.mss.go.kr/site/smba/ex/bbs/View.do?cbIdx=310&bcIdx=1073237&parentSeq=1073237"
   }
  },
+ "mss:310-1073403-1073403": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "중소벤처기업부",
+   "also_posted": [
+    "기업마당 지원사업조회"
+   ],
+   "budget_krw": null,
+   "contract_info": "",
+   "deadline": "2026-12-28",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "중소벤처기업부",
+   "notice_type": "본공고",
+   "org": "중소벤처기업부",
+   "posted_at": "2026-12-17",
+   "program": "기업 지원사업",
+   "revision_no": 0,
+   "source": "mss",
+   "source_name": "중소벤처기업부 훈령·고시·공고",
+   "summary": "",
+   "title": "2026년 하반기 창업보육센터 신규 사업자 모집 공고",
+   "track": "바우처",
+   "uid": "mss:310-1073403-1073403",
+   "url": "https://www.mss.go.kr/site/smba/ex/bbs/View.do?cbIdx=310&bcIdx=1073403&parentSeq=1073403"
+  }
+ },
+ "nia_notice:99835-30284-30284": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "NIA",
+   "also_posted": [],
+   "budget_krw": null,
+   "contract_info": "",
+   "deadline": null,
+   "is_revision": false,
+   "matched": {},
+   "ministry": "과학기술정보통신부",
+   "notice_type": "본공고",
+   "org": "NIA",
+   "posted_at": "2026-12-18",
+   "program": "바우처·인프라",
+   "revision_no": 0,
+   "source": "nia_notice",
+   "source_name": "NIA 공지사항",
+   "summary": "",
+   "title": "공공부문 민간 SaaS 이용지원 기관 모집 공모",
+   "track": "바우처",
+   "uid": "nia_notice:99835-30284-30284",
+   "url": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx=99835&bcIdx=30284&parentSeq=30284"
+  }
+ },
  "nipa:/home/2-2/17006": {
   "first_sent": "2026-11-23",
   "notice": {
@@ -7447,6 +7799,31 @@
    "track": "R&D",
    "uid": "nipa:/home/2-2/17036",
    "url": "https://www.nipa.kr/home/2-2/17036"
+  }
+ },
+ "nipa:/home/2-2/17039": {
+  "first_sent": "2026-12-21",
+  "notice": {
+   "agency_group": "NIPA",
+   "also_posted": [],
+   "budget_krw": null,
+   "contract_info": "",
+   "deadline": "2027-01-18",
+   "is_revision": false,
+   "matched": {},
+   "ministry": "과학기술정보통신부",
+   "notice_type": "본공고",
+   "org": "NIPA",
+   "posted_at": "2026-12-17",
+   "program": "기업 지원사업",
+   "revision_no": 0,
+   "source": "nipa",
+   "source_name": "NIPA 사업공고 목록",
+   "summary": "",
+   "title": "2027년 지역 가상융합산업혁신센터 모집 공고",
+   "track": "R&D",
+   "uid": "nipa:/home/2-2/17039",
+   "url": "https://www.nipa.kr/home/2-2/17039"
   }
  },
  "ultari_biz:00000056-0000007N-291": {
